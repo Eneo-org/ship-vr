@@ -20,8 +20,8 @@ export const CLUES = {
 /** The match, moment by moment. Possible cells and weights are worked out from the Clues. */
 export const MOMENTS = {
   corner: { round: 1, ship: [12, -12], visited: [], facts: [], uncertain: [], wrong: [] },
-  answered: { round: 8, ship: [11, -11], visited: [0], facts: [], uncertain: [], wrong: [] },
-  firstClue: { round: 8, ship: [11, -11], visited: [0], facts: ['near'], uncertain: [], wrong: [] },
+  answered: { round: 10, ship: [10, -9], visited: [0], facts: [], uncertain: [], wrong: [] },
+  firstClue: { round: 10, ship: [10, -9], visited: [0], facts: ['near'], uncertain: [], wrong: [] },
   passing: { round: 12, ship: [8, -7], visited: [0], facts: ['near'], uncertain: [], wrong: [] },
   harbour: { round: 16, ship: [7, -3], visited: [0], facts: ['near'], uncertain: [], wrong: [] },
   mail: { round: 16, ship: [7, -3], visited: [0], facts: ['near'], uncertain: ['lie', 'west', 'south'], wrong: [] },
@@ -37,7 +37,8 @@ export const MOMENTS = {
 export const STORY = [
   { chapter: 'Setting out', scene: 'opening', at: 'corner' },
   { chapter: 'Setting out', scene: 'debug', at: 'corner', example: true, ours: [-6, 2], hidden: [-2, 0], seen: [-4, 4], crossed: ['lie', 'south'] },
-  { chapter: 'The first Island', scene: 'voyage', text: 'firstIsland', at: 'corner', island: 0, moor: true },
+  { chapter: 'The first Island', scene: 'island', text: 'firstIsland', at: 'corner' },
+  { chapter: 'The first Island', scene: 'voyage', text: 'firstIsland', at: 'corner', moor: true },
   { chapter: 'The first Island', scene: 'slices', at: 'answered', clue: 'near', perRound: 100 },
   { chapter: 'Collect or search?', scene: 'stop', at: 'firstClue', steps: ['compare', 'rule', 'rival'], rival: [-1, 1] },
   { chapter: 'Towards the second Island', scene: 'route', at: 'firstClue', example: true, from: [0, -12], start: 1, to: 7 },

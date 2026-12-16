@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { data, sea, wind } from './world.js';
-import { CLUES } from '../src/story.js';
+import { CLUES, MOMENTS } from '../src/story.js';
 import { holds } from '../src/logic/clues.js';
 import { framing } from '../src/logic/framing.js';
 import { distance, opposite } from '../src/logic/hex.js';
 import { chance, percent, weigh } from '../src/logic/odds.js';
-import { findRoute } from '../src/logic/route.js';
+import { findFirstIsland, findRoute } from '../src/logic/route.js';
 import { landings } from '../src/logic/sea.js';
 import { obstacle, sees } from '../src/logic/sight.js';
 import {
@@ -89,15 +89,16 @@ test('the rock is crossed below a penalty of 4 and avoided above it', () => {
   for (const penalty of [0, 3, 7]) assert.deepEqual([way(0, penalty).rounds, way(0, penalty).rocks], [8, 0]);
 });
 
-test('at round 8 the Ship collects; it would search with a rival about to win', () => {
-  const from = sea.at(11, -11);
-  const clue = nextClue(sea, wind, { from, round: 8, visited: [0] });
+test('after the first Clue the Ship collects; it would search with a rival about to win', () => {
+  const { ship, round, visited } = MOMENTS.firstClue;
+  const from = sea.at(...ship);
+  const clue = nextClue(sea, wind, { from, round, visited });
   const trying = tryCells(sea, wind, {
-    from, round: 8, cells: afterFirstClue, weights: afterFirstClue.map(() => 1),
+    from, round, cells: afterFirstClue, weights: afterFirstClue.map(() => 1),
   });
   assert.equal(clue.island, 5);
-  assert.equal(clue.rounds, 14);
-  assert.equal(Math.round(trying.rounds), 59);
+  assert.equal(clue.rounds, 12);
+  assert.equal(Math.round(trying.rounds), 58);
   assert.equal(new Set(trying.order).size, 51);
   assert.ok(!startsSearching(trying.rounds, clue.rounds, THRESHOLD));
   assert.ok(startsSearching(trying.rounds, clue.rounds, RACE_THRESHOLD));
@@ -128,10 +129,18 @@ test('the two Clues crossed in debug mode leave no cell', () => {
   assert.equal(left.length, 0);
 });
 
-test('the closest Island from the corner is the first one of the story', () => {
-  const clue = nextClue(sea, wind, { from: sea.at(12, -12), round: 1, visited: [] });
-  assert.equal(clue.island, 0);
-  assert.equal(clue.route.arrival, 2);
+test('Dijkstra from the corner stops at the first Island it can reach', () => {
+  const { ship, round, visited } = MOMENTS.corner;
+  const query = { from: sea.at(...ship), round };
+  const { island, route } = findFirstIsland(sea, wind, query);
+  const nearest = nextClue(sea, wind, { ...query, visited });
+  assert.equal(island, 0);
+  assert.equal(island, nearest.island);
+  assert.equal(route.arrival, 4);
+  assert.equal(route.arrival, nearest.route.arrival);
+  assert.equal(route.explored.length, 12);
+  const shores = new Set([...sea.islands.keys()].flatMap((id) => landings(sea, id)));
+  assert.ok(route.explored.every((cell) => !shores.has(cell)));
 });
 
 test('framing finds the smallest hexagon around some cells, and gives up when they are everywhere', () => {

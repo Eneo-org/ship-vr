@@ -1,6 +1,6 @@
 // Gestures that more than one scene makes. Scenes use these, never each other.
 
-import { smooth } from '../stage/script.js';
+import { settle, smooth } from '../stage/script.js';
 
 /** Where the moves of our Ship go: the side of the parchment, as if the host were there. */
 const HOST = { x: 0.1, y: 0.42, z: -0.6 };
@@ -65,6 +65,24 @@ export function sailRound(stage, script, trip, round) {
 
 /** The route a plan needs, as plain cells for drawing. */
 export const cellsOf = (route) => route.path.map(({ cell }) => cell);
+
+/** Shows a search cell by cell, with its counter, and then the route it found. */
+export function exploreRoute(stage, script, start, length, route, revealGoal = false) {
+  const count = route.explored.length;
+  script.each(start, length, route.explored, (cell, i) => {
+    stage.cells.explore(cell);
+    stage.cells.ripple(cell, 0.005);
+    if (i % 6 === 0 || i === count - 1) stage.signpost.set(0, 'Explored', i + 1);
+  });
+  const path = cellsOf(route);
+  const found = start + length;
+  if (revealGoal) script.at(found, () => stage.markers.flag('goal', path.at(-1)));
+  script.at(found + 0.2, () => {
+    stage.lines.route('route', path, { reach: 0 });
+    stage.signpost.set(1, 'Rounds', route.rounds);
+  });
+  script.tween(found + 0.3, 1.1, (u) => stage.lines.reach('route', settle(u)));
+}
 
 /** Cells of a group in the order a wave from one of them would meet them. */
 export function inWaves(cells, origin) {

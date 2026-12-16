@@ -1,27 +1,11 @@
-// Route planning: the same trip searched in two ways, then the place where the wind matters.
+// Route planning with A*, then the place where the wind matters.
 
 import { findRoute } from '../logic/route.js';
 import { landings } from '../logic/sea.js';
-import { settle } from '../stage/script.js';
-import { cellsOf, sailRound, showWind } from './common.js';
+import { cellsOf, exploreRoute, sailRound, showWind } from './common.js';
 
 /** Rounds played one by one around the turn. */
 const TURN_ROUNDS = 2;
-
-/** Shows a search cell by cell, with its counter, and then the route it found. */
-function explore(stage, script, time, length, route) {
-  const count = route.explored.length;
-  script.each(time, length, route.explored, (cell, i) => {
-    stage.cells.explore(cell);
-    stage.cells.ripple(cell, 0.005);
-    if (i % 6 === 0 || i === count - 1) stage.signpost.set(0, 'Explored', i + 1);
-  });
-  script.at(time + length + 0.2, () => {
-    stage.lines.route('route', cellsOf(route), { reach: 0 });
-    stage.signpost.set(1, 'Rounds', route.rounds);
-  });
-  script.tween(time + length + 0.3, 1.1, (u) => stage.lines.reach('route', settle(u)));
-}
 
 function forget(stage, route) {
   for (const cell of route.explored) {
@@ -47,17 +31,16 @@ export default {
   plan({
     sea, wind, from, start, to,
   }) {
-    const query = { from: sea.at(...from), round: start, targets: landings(sea, to) };
-    const spread = findRoute(sea, wind, query);
-    const guided = findRoute(sea, wind, { ...query, guided: true });
+    const guided = findRoute(sea, wind, {
+      from: sea.at(...from), round: start, targets: landings(sea, to), guided: true,
+    });
     const turn = firstTurn(guided, wind);
     return {
-      spread,
       guided,
       turn,
       presses: { turn: TURN_ROUNDS },
       numbers: {
-        spread: spread.explored.length, guided: guided.explored.length, rounds: guided.rounds, turn: guided.path[turn].round,
+        guided: guided.explored.length, rounds: guided.rounds, turn: guided.path[turn].round,
       },
     };
   },
@@ -70,17 +53,8 @@ export default {
   },
 
   steps: {
-    dijkstra(stage, { plan: { spread } }, script) {
-      explore(stage, script, 0.8, 4.2, spread);
-    },
-
-    astar(stage, { plan: { spread, guided } }, script) {
-      script.at(0.1, () => {
-        forget(stage, spread);
-        stage.signpost.set(0, 'Explored', 0);
-        stage.signpost.set(1, 'Rounds', null);
-      });
-      explore(stage, script, 1, 1.8, guided);
+    astar(stage, { plan: { guided } }, script) {
+      exploreRoute(stage, script, 1, 1.8, guided);
     },
 
     /** Close to the place where the straight way is about to be closed. */

@@ -35,8 +35,12 @@ export const TEXTS = {
 
   firstIsland: {
     title: 'The first Island',
+    search: [
+      'The game begins. Our Ship looks for an Island.',
+      'Dijkstra explores **{spread}** cells and stops at the first shore it reaches.',
+    ],
     plan: ['Round 1: the Ship is about to leave its corner for the closest Island.'],
-    sail: ['One round, one move: next it asks the Island for a Clue.'],
+    sail: ['One press advances one round. The Ship reaches the Island at round **{arrival}**.'],
     moor: ['It moors, asks and waits: the first Clue comes at round **{answer}**.'],
   },
 
@@ -81,13 +85,9 @@ export const TEXTS = {
 
   route: {
     title: 'Route planning',
-    dijkstra: [
-      'Two search strategies, both time-aware for the wind.',
-      'Dijkstra spreads in every direction, up to the first target: **{spread}** cells.',
-    ],
     astar: [
       'A* goes straight to a known destination: **{guided}** cells.',
-      'Same arrival: **{rounds}** rounds.',
+      'The Ship reaches it in **{rounds}** rounds.',
     ],
     wind: [
       'The plan already knows the wind of every round.',

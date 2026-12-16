@@ -1,7 +1,7 @@
 // A stretch of the match between two topics: our Ship sails, one press for every round, then
 // moors and gets its Clue.
 
-import { findRoute } from '../logic/route.js';
+import { findFirstIsland, findRoute } from '../logic/route.js';
 import { landings } from '../logic/sea.js';
 import { momentOf } from '../logic/match.js';
 import { STAY_ROUNDS } from '../logic/stopping.js';
@@ -19,13 +19,17 @@ export default {
   plan({
     sea, wind, ship, round, island, to, until,
   }) {
-    const targets = to ? [sea.at(...to)] : landings(sea, island);
-    const route = findRoute(sea, wind, { from: ship, round, targets });
+    const start = { from: ship, round };
+    const destination = !to && island === undefined ? findFirstIsland(sea, wind, start) : null;
+    const route = destination?.route ?? findRoute(sea, wind, {
+      ...start, targets: to ? [sea.at(...to)] : landings(sea, island),
+    });
     const stop = until ? route.path.findIndex(({ cell }) => cell === sea.at(...until)) : route.path.length - 1;
     if (stop < 0) throw new Error(`The route never passes by (${until})`);
     const path = route.path.slice(0, stop + 1);
     const last = path[stop];
     return {
+      island: destination?.island ?? island,
       route,
       path,
       last,
@@ -40,16 +44,16 @@ export default {
     return momentOf(state, {
       round: state.moor ? numbers.answer : last.round,
       ship: [last.cell.q, last.cell.r],
-      visited: state.moor ? [...state.visited, state.island] : state.visited,
+      visited: state.moor ? [...state.visited, state.plan.island] : state.visited,
     });
   },
 
   enter(stage, state) {
-    const { plan, sea, island } = state;
+    const { plan, sea } = state;
     showMatch(stage, state);
     if (plan.path.length > 1) stage.ships.place('ours', state.ship, plan.path[1].cell);
     showWind(stage, { path: plan.path, wind: state.wind }, state.round);
-    stage.zoom([...cellsOf(plan.route), ...(sea.islands.get(island) ?? [])]);
+    stage.zoom([...cellsOf(plan.route), ...(sea.islands.get(plan.island) ?? [])]);
   },
 
   steps: {
@@ -66,9 +70,9 @@ export default {
       }
     },
 
-    moor(stage, { plan, island, wind }, script) {
+    moor(stage, { plan, wind }, script) {
       const { cell } = plan.last;
-      const shore = cell.neighbors.find((next) => next && next.island === island);
+      const shore = cell.neighbors.find((next) => next && next.island === plan.island);
       send(stage, script, {
         kind: 'move', time: 0.2, length: 0.7, from: () => stage.above(cell, 0.04), to: () => stage.above(shore, 0.02), flight: { arc: 0.07, spin: 0.4 },
       });

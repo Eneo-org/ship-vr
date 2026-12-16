@@ -62,6 +62,35 @@ test('the story tells one match, with no breaks', async () => {
   assert.deepEqual(director.issues, []);
 });
 
+test('after debug mode, the match starts with a search that stops at the first shore', async () => {
+  const director = await create();
+  const debug = director.lines.findIndex((line) => line.scene.id === 'debug');
+  director.goTo(debug, director.lines[debug].steps.length - 1);
+  director.next();
+  const search = director.lines[director.place.index];
+  assert.equal(search.scene.id, 'island');
+  assert.match(director.stage.snapshot().parchment.lines[0], /^The game begins\./);
+  const { route } = search.plan;
+  const { cell: shore } = route.path.at(-1);
+  const goal = `goal ${shore.q},${shore.r}`;
+  const explored = (view) => view.cells.filter((cell) => cell === 'explored/explored').length;
+
+  const searching = watch(director, 1);
+  assert.ok(explored(searching) > 0 && explored(searching) < route.explored.length);
+  assert.ok(!searching.markers.includes(goal));
+
+  const finished = watch(director, 5);
+  assert.equal(explored(finished), route.explored.length);
+  assert.ok(finished.markers.includes(goal));
+  assert.equal(finished.lines.length, 1);
+  assert.deepEqual(watch(director, 2), finished);
+
+  director.next();
+  const voyage = director.lines[director.place.index];
+  assert.equal(voyage.scene.id, 'voyage');
+  assert.deepEqual(voyage.plan.route.path, route.path);
+});
+
 test('two lines can be swapped with no other change, and the check says what no longer fits', async () => {
   for (let i = 0; i + 1 < STORY.length; i += 1) {
     const story = [...STORY];
@@ -109,12 +138,13 @@ test('the numbers on the parchment are the ones worked out for this match', asyn
     director.goTo(index, director.lines[index].steps.findIndex((step) => step.name === name));
     return director.stage.snapshot().parchment.lines.join(' ').replace(/\*\*|__/g, '');
   };
-  assert.match(words('stop', 'compare'), /costs 14 rounds, trying the 51 cells 59/);
-  assert.match(words('stop', 'rule'), /59 is more than 3 × 14 = 42/);
-  assert.match(words('stop', 'rival'), /59 is less than 5 × 14 = 70/);
+  assert.match(words('stop', 'compare'), /costs 12 rounds, trying the 51 cells 58/);
+  assert.match(words('stop', 'rule'), /58 is more than 3 × 12 = 36/);
+  assert.match(words('stop', 'rival'), /58 is less than 5 × 12 = 60/);
   assert.match(words('stop', 'decide'), /9 cells left costs about 13 rounds/);
-  assert.match(words('route', 'dijkstra'), /355/);
-  assert.match(words('route', 'astar'), /68 cells. Same arrival: 23 rounds/);
+  const route = director.lines.find((line) => line.scene.id === 'route');
+  assert.equal(route.steps[0].name, 'astar');
+  assert.match(words('route', 'astar'), /68 cells\. The Ship reaches it in 23 rounds/);
   assert.match(words('rocks', 'ways'), /8 rounds, across it 4/);
   assert.match(words('slices', 'third'), /256 possible cells to 51/);
   assert.match(words('odds', 'even'), /2%/);
@@ -171,7 +201,7 @@ test('what happens in a corner fills the tray, what crosses the sea leaves it wh
     director.goTo(index, director.lines[index].steps.findIndex((step) => step.name === name));
     return director.stage.snapshot().frame;
   };
-  for (const [scene, name] of [['opening', 'welcome'], ['debug', 'islands'], ['slices', 'first'], ['route', 'dijkstra'], ['route', 'astar'], ['safe', 'rebuild']]) {
+  for (const [scene, name] of [['opening', 'welcome'], ['debug', 'islands'], ['slices', 'first'], ['route', 'astar'], ['safe', 'rebuild']]) {
     assert.equal(view(scene, name), 'whole', name);
   }
   for (const [scene, name] of [['debug', 'sight'], ['stop', 'rival'], ['route', 'wind'], ['rocks', 'ways'], ['rocks', 'penalty'], ['safe', 'given'], ['treasure', 'found']]) {

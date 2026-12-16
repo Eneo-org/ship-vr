@@ -4,7 +4,7 @@
 // Guided it is A*: the distance still to go leads it towards the targets.
 
 import { distance } from './hex.js';
-import { isLand } from './sea.js';
+import { isLand, landings } from './sea.js';
 
 /** Order of the queue: priority, then cost, then the cell, so that ties are always the same. */
 function before(a, b) {
@@ -112,6 +112,19 @@ export function findRoute(sea, wind, {
     rocks: found.reached % found.layers,
     explored: found.explored,
   };
+}
+
+/** A single Dijkstra search across the shores of all the Islands. */
+export function findFirstIsland(sea, wind, { from, round }) {
+  const shores = new Map();
+  for (const island of sea.islands.keys()) {
+    for (const cell of landings(sea, island)) {
+      if (!shores.has(cell)) shores.set(cell, island);
+    }
+  }
+  const route = findRoute(sea, wind, { from, round, targets: [...shores.keys()] });
+  if (!route) return null;
+  return { island: shores.get(route.path.at(-1).cell), route };
 }
 
 /** Earliest round of arrival at every cell, by cell index; -1 where the Ship cannot go. */
