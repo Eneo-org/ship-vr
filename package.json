@@ -1,0 +1,14 @@
+{
+  "name": "ship-vr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WebXR presentation of the Rusty Krub Ship: one match on a tabletop sea of hexagonal cells",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

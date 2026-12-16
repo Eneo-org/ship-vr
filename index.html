@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ship: one match at sea</title>
+  <meta name="description" content="How our Ship solves the problems of the game, told by one match on a tabletop sea. For a VR headset, a laptop or a phone.">
+  <meta name="theme-color" content="#BDE0EA">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231F5478' d='M16 1l13 7.5v15L16 31 3 23.5v-15z'/%3E%3Cpath fill='%23FAF0D7' d='M15 6v13H8zM17 8l7 11h-7zM6 21h20l-4 5H10z'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/bree-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/amarante.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="vendor/three-0.160.1/three.module.min.js">
+  <link rel="stylesheet" href="css/page.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <main>
+    <div class="sea">
+      <canvas id="view" role="img" aria-label="The deck of a ship, with the sea of the match on a table"></canvas>
+    </div>
+
+    <section class="caption" aria-live="polite">
+      <p id="chapter"></p>
+      <h1 id="title"></h1>
+      <div id="lines"></div>
+    </section>
+
+    <button type="button" id="vr" hidden>Enter VR</button>
+
+    <!-- The buttons everybody sees are on the table; these are for keyboards and screen readers. -->
+    <nav aria-label="Presentation">
+      <button type="button" id="back">Back</button>
+      <button type="button" id="menu">Chapters</button>
+      <button type="button" id="next">Next</button>
+    </nav>
+  </main>
+
+  <dialog id="chapters" aria-labelledby="chapters-title">
+    <h2 id="chapters-title"></h2>
+    <ol id="list"></ol>
+    <p id="note"></p>
+    <button type="button" id="close">Close</button>
+  </dialog>
+
+  <p id="loading">Unrolling the map…</p>
+</body>
+</html>
