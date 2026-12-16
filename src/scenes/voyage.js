@@ -1,19 +1,24 @@
-// A stretch of the match between two topics: our Ship sails, moors, waits for a Clue.
+// A stretch of the match between two topics: our Ship sails, one press for every round, then
+// moors and gets its Clue.
 
 import { findRoute } from '../logic/route.js';
 import { landings } from '../logic/sea.js';
 import { momentOf } from '../logic/match.js';
-import { STAY, STAY_ROUNDS } from '../logic/stopping.js';
+import { STAY_ROUNDS } from '../logic/stopping.js';
+import { settle } from '../stage/script.js';
 import {
-  cellsOf, sailRoute, send, showMatch,
+  cellsOf, sailRound, send, showMatch, showWind,
 } from './common.js';
 
 export default {
   id: 'voyage',
   topic: false,
+  byRound: ['sail', 'moor'],
 
   /** The whole route is planned; the scene may stop on the way, at `until`. */
-  plan({ sea, wind, ship, round, island, to, until }) {
+  plan({
+    sea, wind, ship, round, island, to, until,
+  }) {
     const targets = to ? [sea.at(...to)] : landings(sea, island);
     const route = findRoute(sea, wind, { from: ship, round, targets });
     const stop = until ? route.path.findIndex(({ cell }) => cell === sea.at(...until)) : route.path.length - 1;
@@ -21,7 +26,11 @@ export default {
     const path = route.path.slice(0, stop + 1);
     const last = path[stop];
     return {
-      route, path, last, numbers: { start: round, arrival: last.round, answer: last.round + STAY_ROUNDS },
+      route,
+      path,
+      last,
+      presses: { sail: last.round - round },
+      numbers: { start: round, arrival: last.round, answer: last.round + STAY_ROUNDS },
     };
   },
 
@@ -36,57 +45,41 @@ export default {
   },
 
   enter(stage, state) {
-    const { path } = state.plan;
+    const { plan, sea, island } = state;
     showMatch(stage, state);
-    stage.cells.mark(state.sea.treasure, null);
-    if (path.length > 1) stage.ships.place('ours', state.ship, path[1].cell);
-    stage.wind.show(state.wind.at(state.round));
+    if (plan.path.length > 1) stage.ships.place('ours', state.ship, plan.path[1].cell);
+    showWind(stage, { path: plan.path, wind: state.wind }, state.round);
+    stage.zoom([...cellsOf(plan.route), ...(sea.islands.get(island) ?? [])]);
   },
 
   steps: {
-    sail(stage, { plan, wind }, script) {
+    /** Where the Ship is and where it goes; no round passes yet. */
+    plan(stage, { plan }, script) {
       stage.lines.route('plan', cellsOf(plan.route), { reach: 0 });
-      script.tween(0.3, 0.7, (u) => stage.lines.reach('plan', u));
-      const arrival = sailRoute(stage, script, {
-        path: plan.path,
-        wind,
-        time: 1.2,
-        onRound: (round) => stage.signpost.set(0, 'Round', round),
-      });
-      if (plan.last === plan.route.path[plan.route.path.length - 1]) {
-        script.at(arrival + 0.4, () => stage.lines.erase('plan'));
+      script.tween(0.2, 0.9, (u) => stage.lines.reach('plan', settle(u)));
+    },
+
+    sail(stage, { plan, wind, round }, script, part) {
+      sailRound(stage, script, { path: plan.path, wind }, round + part);
+      if (plan.last === plan.route.path[plan.route.path.length - 1] && round + part + 1 === plan.last.round) {
+        script.at(1.1, () => stage.lines.erase('plan'));
       }
     },
 
     moor(stage, { plan, island, wind }, script) {
-      const { cell, round } = plan.last;
+      const { cell } = plan.last;
       const shore = cell.neighbors.find((next) => next && next.island === island);
-      const pace = 0.5;
-      for (let i = 1; i <= STAY_ROUNDS; i += 1) {
-        script.at(i * pace, () => {
-          stage.signpost.set(0, 'Round', round + i);
-          stage.wind.show(wind.at(round + i));
-        });
-      }
-      for (const before of [STAY.moor, STAY.moor + STAY.ask + STAY.wait]) {
-        send(stage, script, {
-          kind: 'move',
-          time: before * pace,
-          length: pace,
-          from: () => stage.above(cell, 0.04),
-          to: () => stage.above(shore, 0.02),
-          flight: { arc: 0.04, spin: 0.4 },
-        });
-      }
       send(stage, script, {
-        kind: 'bottle',
-        time: STAY_ROUNDS * pace,
-        length: 1,
-        from: () => stage.above(shore, 0.02),
-        to: () => stage.above(cell, 0.03),
-        flight: { arc: 0.08 },
+        kind: 'move', time: 0.2, length: 0.7, from: () => stage.above(cell, 0.04), to: () => stage.above(shore, 0.02), flight: { arc: 0.07, spin: 0.4 },
       });
-      script.each(STAY_ROUNDS * pace, 0.6, cell.neighbors.filter(Boolean), (next) => stage.cells.ripple(next));
+      script.at(1.1, () => {
+        stage.signpost.set(0, 'Round', plan.numbers.answer);
+        showWind(stage, { path: plan.path, wind }, plan.numbers.answer);
+      });
+      send(stage, script, {
+        kind: 'bottle', time: 1.2, length: 1, from: () => stage.above(shore, 0.02), to: () => stage.above(cell, 0.03), flight: { arc: 0.12 },
+      });
+      script.each(2, 0.5, cell.neighbors.filter(Boolean), (next) => stage.cells.ripple(next));
     },
   },
 };

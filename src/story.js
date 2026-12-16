@@ -30,21 +30,25 @@ export const MOMENTS = {
   bestCell: { round: 26, ship: [3, 1], visited: [0, 5], facts: ['near', 'south'], uncertain: ['west', 'south'], wrong: [[1, 2], [2, 4]] },
 };
 
+/**
+ * Other Ships appear where the story needs them: their places ("rival", "giver", "sunk") and the
+ * cell of the check ("post") are made up, everything else is worked out or comes from the map.
+ */
 export const STORY = [
   { chapter: 'Setting out', scene: 'opening', at: 'corner' },
   { chapter: 'Setting out', scene: 'debug', at: 'corner', example: true, ours: [-6, 2], hidden: [-2, 0], seen: [-4, 4], crossed: ['lie', 'south'] },
   { chapter: 'The first Island', scene: 'voyage', text: 'firstIsland', at: 'corner', island: 0, moor: true },
   { chapter: 'The first Island', scene: 'slices', at: 'answered', clue: 'near', perRound: 100 },
-  { chapter: 'Collect or search?', scene: 'stop', at: 'firstClue', steps: ['compare', 'rule', 'rival'] },
+  { chapter: 'Collect or search?', scene: 'stop', at: 'firstClue', steps: ['compare', 'rule', 'rival'], rival: [-1, 1] },
   { chapter: 'Towards the second Island', scene: 'route', at: 'firstClue', example: true, from: [0, -12], start: 1, to: 7 },
-  { chapter: 'Towards the second Island', scene: 'voyage', text: 'leaving', at: 'firstClue', island: 5, until: [8, -7], steps: ['sail'] },
+  { chapter: 'Towards the second Island', scene: 'voyage', text: 'leaving', at: 'firstClue', island: 5, until: [8, -7], steps: ['plan', 'sail'] },
   { chapter: 'Towards the second Island', scene: 'rocks', at: 'passing', example: true, from: [8, -8], start: 1, to: [6, -10] },
-  { chapter: 'Towards the second Island', scene: 'voyage', text: 'arriving', at: 'passing', island: 5, steps: ['sail'] },
-  { chapter: 'Mail on the way', scene: 'safe', at: 'harbour' },
-  { chapter: 'Mail on the way', scene: 'odds', at: 'harbour', steps: ['even', 'lie', 'west', 'south'] },
+  { chapter: 'Towards the second Island', scene: 'voyage', text: 'arriving', at: 'passing', island: 5, steps: ['plan', 'sail'] },
+  { chapter: 'Clues from other Ships', scene: 'safe', at: 'harbour', giver: [11, -7], sunk: [10, -4], post: [9, -5] },
+  { chapter: 'Clues from other Ships', scene: 'odds', at: 'harbour', steps: ['even', 'lie', 'west', 'south'], giver: [8, -7] },
   { chapter: 'The second Island', scene: 'voyage', text: 'answer', at: 'mail', island: 5, moor: true, steps: ['moor'] },
-  { chapter: 'The second Island', scene: 'odds', text: 'facts', at: 'confirmed', steps: ['confirmed', 'declared'], confirmed: 'south', discarded: 'lie', declared: [[1, 2], [2, 4]] },
+  { chapter: 'The second Island', scene: 'odds', text: 'facts', at: 'confirmed', steps: ['confirmed', 'declared', 'order'], confirmed: 'south', discarded: 'lie', declared: [[1, 2], [2, 4]] },
   { chapter: 'The search', scene: 'stop', text: 'search', at: 'nineLeft', steps: ['decide'] },
-  { chapter: 'The search', scene: 'voyage', text: 'lastLeg', at: 'nineLeft', to: [3, 1], steps: ['sail'] },
+  { chapter: 'The search', scene: 'voyage', text: 'lastLeg', at: 'nineLeft', to: [3, 1], steps: ['plan', 'sail'] },
   { chapter: 'The search', scene: 'treasure', at: 'bestCell' },
 ];

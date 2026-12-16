@@ -2,40 +2,42 @@
 
 import { findRoute } from '../logic/route.js';
 import { Script, settle } from '../stage/script.js';
-import { cellsOf, sailRoute } from './common.js';
+import { cellsOf } from './common.js';
 
 /** Crossing a rock takes away half of the hull. */
 const HULL_LEFT = 0.5;
+/** Seconds the Ship takes for one cell: here only the way matters, not the single rounds. */
+const PACE = 0.3;
 
 let run = null;
 
-/** Sails the way chosen by the current values, from the start. */
-function sailChoice(stage, { plan, wind, start }, { penalty, rocks }) {
-  const route = plan.ways.find((way) => way.penalty === penalty && way.allowed === rocks).route;
+/** Sails the way chosen by the current values, from the start to the flag in one go. */
+function sailChoice(stage, { plan }, { penalty, rocks }) {
+  const { route } = plan.ways.find((way) => way.penalty === penalty && way.allowed === rocks);
   const path = cellsOf(route);
   stage.lines.route('chosen', path, { color: route.rocks > 0 ? 'red' : 'blue', reach: 0 });
   stage.ships.place('ours', path[0], path[1]);
   stage.ships.hull('ours', 1);
+  stage.signpost.set(0, 'Rounds', route.rounds);
   run = new Script();
   run.tween(0.1, 0.6, (u) => stage.lines.reach('chosen', settle(u)));
-  sailRoute(stage, run, {
-    path: route.path,
-    wind,
-    time: 0.8,
-    pace: 0.5,
-    onRound: (round) => stage.signpost.set(0, 'Rounds', round - start),
-    onCell: (cell) => {
-      if (cell.terrain !== 'rock') return;
+  for (let i = 1; i < path.length; i += 1) {
+    const time = 0.8 + (i - 1) * PACE;
+    run.tween(time, PACE, (u) => stage.ships.sail('ours', path[i - 1], path[i], u));
+    if (path[i].terrain !== 'rock') continue;
+    run.at(time + PACE, () => {
       stage.ships.hull('ours', HULL_LEFT);
-      cell.neighbors.filter(Boolean).forEach((next) => stage.cells.ripple(next, 0.008));
-    },
-  });
+      path[i].neighbors.filter(Boolean).forEach((next) => stage.cells.ripple(next, 0.006));
+    });
+  }
 }
 
 export default {
   id: 'rocks',
 
-  plan({ sea, wind, from, start, to }) {
+  plan({
+    sea, wind, from, start, to,
+  }) {
     const ways = [];
     for (const allowed of [0, 1]) {
       for (const penalty of [1, 3, 5, 7]) {
@@ -58,23 +60,22 @@ export default {
     };
   },
 
-  enter(stage, { plan: { around }, wind, start }) {
+  enter(stage, { plan: { around, across } }) {
     const path = cellsOf(around);
     stage.ships.place('ours', path[0], path[1]);
     stage.markers.flag('goal', path[path.length - 1]);
-    stage.wind.show(wind.at(start));
+    stage.zoom([...path, ...cellsOf(across)]);
   },
 
   steps: {
     ways(stage, { plan: { around, across } }, script) {
-      stage.suggestCloser(around.path[0].cell);
       const [long, short] = [around, across].map(cellsOf);
-      stage.lines.route('around', long, { reach: 0, shift: -0.003 });
-      stage.lines.route('across', short, { color: 'red', reach: 0, shift: 0.003 });
-      script.tween(0.6, 1, (u) => stage.lines.reach('around', settle(u)));
-      script.at(1.6, () => stage.tags.show('high', long[2], `${around.rounds} rounds`));
-      script.tween(2.2, 0.8, (u) => stage.lines.reach('across', settle(u)));
-      script.at(3, () => stage.tags.show('low', short.find((cell) => cell.terrain === 'rock'), `${across.rounds} + rock`, 'red'));
+      stage.lines.route('around', long, { reach: 0, shift: 0.003 });
+      stage.lines.route('across', short, { color: 'red', reach: 0, shift: -0.003 });
+      script.tween(0.3, 1, (u) => stage.lines.reach('around', settle(u)));
+      script.at(1.2, () => stage.tags.show('high', long[2], `${around.rounds} rounds`));
+      script.tween(1.8, 0.8, (u) => stage.lines.reach('across', settle(u)));
+      script.at(2.5, () => stage.tags.show('low', short.find((cell) => cell.terrain === 'rock'), `${across.rounds} + rock`, 'red'));
     },
 
     penalty(stage, state, script) {

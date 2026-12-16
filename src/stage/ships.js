@@ -62,7 +62,7 @@ function sail(shape, { x, low, high, wide, narrow, belly, color }) {
 }
 
 /** A Ship one unit long, with the bow towards x. */
-export function shipGeometry(team) {
+function shipGeometry(team) {
   const colors = TEAMS[team];
   const shape = new Shape();
   shape.at([0, 0, 0], (model) => {
@@ -98,8 +98,9 @@ function hullBar(material) {
 const turnBetween = (from, to) => Math.atan2(-(to.z - from.z), to.x - from.x);
 
 export class Ships {
-  constructor(cells) {
+  constructor(cells, frame) {
     this.cells = cells;
+    this.frame = frame;
     this.object = new Group();
     this.material = new MeshLambertMaterial({ vertexColors: true });
     this.fleet = {};
@@ -112,7 +113,7 @@ export class Ships {
       body.add(mesh);
       this.object.add(body);
       this.fleet[team] = {
-        body, mesh, pop: new Pop(body), cell: null, from: null, to: null, along: 1, turn: 0, hull: null, phase: i * 2,
+        body, mesh, pop: new Pop(body), cell: null, from: null, to: null, along: 1, turn: 0, hull: null, sunk: 0, phase: i * 2,
       };
     });
 
@@ -133,6 +134,7 @@ export class Ships {
       else ship.pop.restart();
     }
     ship.pop.show();
+    ship.sunk = 0;
     ship.cell = cell;
     ship.from = cell;
     ship.to = cell;
@@ -151,8 +153,16 @@ export class Ships {
     if (from !== to) ship.turn = turnBetween(from, to);
   }
 
+  /** Sends a Ship down, bow last; at 1 it is gone. */
+  sink(team, u) {
+    const ship = this.fleet[team];
+    ship.sunk = u;
+    if (u >= 1) this.hide(team);
+  }
+
   hide(team) {
     this.fleet[team].pop.hide();
+    this.fleet[team].hull = null;
     this.fleet[team].cell = null;
   }
 
@@ -184,16 +194,16 @@ export class Ships {
       const { body, mesh, from, to, along } = ship;
       const level = this.cells.levelOf(from) + (this.cells.levelOf(to) - this.cells.levelOf(from)) * along;
       const bob = Math.sin(this.time * 2.1 + ship.phase);
-      body.position.set(
-        (from.x + (to.x - from.x) * along) * CELL,
-        level - 0.001 + bob * 0.0005,
-        (from.z + (to.z - from.z) * along) * CELL,
-      );
+      const x = from.x + (to.x - from.x) * along;
+      const z = from.z + (to.z - from.z) * along;
+      body.position.set(x * CELL, level - 0.001 + bob * 0.0005 - ship.sunk * 0.062, z * CELL);
+      body.scale.setScalar(Math.max(1e-4, ship.pop.size * this.frame.presence(x, z)));
       let gap = (ship.turn - mesh.rotation.y) % (Math.PI * 2);
       if (gap > Math.PI) gap -= Math.PI * 2;
       if (gap < -Math.PI) gap += Math.PI * 2;
       mesh.rotation.y += gap * (1 - Math.exp(-dt * 9));
       mesh.rotation.x = Math.sin(this.time * 1.6 + ship.phase) * 0.045;
+      mesh.rotation.z = ship.sunk * 0.85;
       if (ship.hull !== null) barred = ship;
     }
 
@@ -212,11 +222,6 @@ export class Ships {
       bar.lost.scale.x = gone;
       bar.lost.position.x = 0.023 * (1 - gone);
     }
-  }
-
-  /** Where the Ship is now, for things that start from it. */
-  positionOf(team) {
-    return this.fleet[team].body.position;
   }
 
   snapshot() {

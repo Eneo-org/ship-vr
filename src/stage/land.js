@@ -1,7 +1,9 @@
-// What stands on the fixed cells: hills and palms on the Islands, spikes on the cliffs,
+// What stands on the fixed cells: hills, palms and huts on the Islands, spikes on the cliffs,
 // stones in the water. The shapes tell them apart even without colours.
 
-import { Mesh, MeshBasicMaterial } from '../three.js';
+import {
+  DynamicDrawUsage, Group, InstancedMesh, MeshBasicMaterial,
+} from '../three.js';
 import { CELL, COLORS, HEIGHTS } from './look.js';
 import { randomizer, shade, Shape } from './shape.js';
 
@@ -25,22 +27,28 @@ function hut(shape) {
   shape.at([0, 0.008, 0], (s) => s.column(4, 0.0105, 0.0012, 0.0085, COLORS.red, { phase: Math.PI / 4 }));
 }
 
-function island(shape, kind, random) {
+function beach(shape) {
   shape.column(6, CELL * 0.8, CELL * 0.72, 0.0022, COLORS.sand, { phase: HEX });
-  shape.at([0, 0.002, 0], (s) => {
-    if (kind === 0) {
-      s.column(6, CELL * 0.66, CELL * 0.2, 0.021, COLORS.green, { phase: HEX + 0.3 });
-      s.at([0, 0.019, 0], (d) => palm(d, 0.011, random));
-    } else if (kind === 1) {
-      s.column(6, CELL * 0.6, CELL * 0.36, 0.009, shade(COLORS.green, 0.08), { phase: HEX });
-      s.at([-0.003, 0.0085, -0.003], (d) => palm(d, 0.017, random));
-      s.at([0.006, 0.0085, 0.001], (d) => palm(d, 0.013, random), { turn: 2 });
-    } else {
-      s.column(6, CELL * 0.62, CELL * 0.42, 0.007, COLORS.green, { phase: HEX });
-      s.at([-0.002, 0.0065, 0], hut, { turn: 0.5 });
-      s.at([0.0085, 0.006, -0.004], (d) => palm(d, 0.015, random));
-    }
-  });
+}
+
+function hill(shape, random) {
+  beach(shape);
+  shape.at([0, 0.002, 0], (s) => s.column(6, CELL * 0.66, CELL * 0.2, 0.021, COLORS.green, { phase: HEX + 0.3 }));
+  shape.at([0, 0.021, 0], (s) => palm(s, 0.011, random));
+}
+
+function grove(shape, random) {
+  beach(shape);
+  shape.at([0, 0.002, 0], (s) => s.column(6, CELL * 0.6, CELL * 0.36, 0.009, shade(COLORS.green, 0.08), { phase: HEX }));
+  shape.at([-0.003, 0.0105, -0.003], (s) => palm(s, 0.017, random));
+  shape.at([0.006, 0.0105, 0.001], (s) => palm(s, 0.013, random), { turn: 2 });
+}
+
+function village(shape, random) {
+  beach(shape);
+  shape.at([0, 0.002, 0], (s) => s.column(6, CELL * 0.62, CELL * 0.42, 0.007, COLORS.green, { phase: HEX }));
+  shape.at([-0.002, 0.0085, 0], hut, { turn: 0.5 });
+  shape.at([0.0085, 0.008, -0.004], (s) => palm(s, 0.015, random));
 }
 
 function cliff(shape, random) {
@@ -63,22 +71,50 @@ function rock(shape, random) {
   }
 }
 
-export function createLand(sea) {
-  const random = randomizer(11);
-  const shape = new Shape();
-  let count = 0;
-  for (const cell of sea.cells) {
-    const place = (height, draw) => shape.at([cell.x * CELL, height, cell.z * CELL], draw);
-    if (cell.terrain === 'island') {
-      place(HEIGHTS.land, (s) => island(s, count % 3, random));
-      count += 1;
-    } else if (cell.terrain === 'cliff') {
-      place(HEIGHTS.land, (s) => cliff(s, random));
-    } else if (cell.terrain === 'rock') {
-      place(HEIGHTS.excluded, (s) => rock(s, random));
+/** The shapes of each terrain; its cells take them in turn. */
+const KINDS = { island: [hill, grove, village], cliff: [cliff, cliff], rock: [rock] };
+
+export class Land {
+  constructor(sea, frame) {
+    this.frame = frame;
+    this.object = new Group();
+    this.groups = [];
+    const random = randomizer(11);
+    const material = new MeshBasicMaterial({ vertexColors: true });
+
+    for (const [terrain, shapes] of Object.entries(KINDS)) {
+      const cells = sea.cells.filter((cell) => cell.terrain === terrain);
+      shapes.forEach((draw, kind) => {
+        const shape = new Shape();
+        draw(shape, random);
+        const own = cells.filter((_, i) => i % shapes.length === kind);
+        const mesh = new InstancedMesh(shape.geometry({ baked: true }), material, own.length);
+        mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        mesh.frustumCulled = false;
+        const height = terrain === 'rock' ? HEIGHTS.excluded : HEIGHTS.land;
+        this.object.add(mesh);
+        this.groups.push({ mesh, cells: own, height });
+      });
     }
   }
-  const mesh = new Mesh(shape.geometry({ baked: true }), new MeshBasicMaterial({ vertexColors: true }));
-  mesh.frustumCulled = false;
-  return mesh;
+
+  update() {
+    if (!this.frame.moving) return;
+    for (const { mesh, cells, height } of this.groups) {
+      const matrices = mesh.instanceMatrix.array;
+      for (let i = 0; i < cells.length; i += 1) {
+        const { x, z } = cells[i];
+        const size = this.frame.presence(x, z);
+        matrices.fill(0, i * 16, i * 16 + 16);
+        matrices[i * 16] = size;
+        matrices[i * 16 + 5] = size;
+        matrices[i * 16 + 10] = size;
+        matrices[i * 16 + 12] = x * CELL;
+        matrices[i * 16 + 13] = height * size;
+        matrices[i * 16 + 14] = z * CELL;
+        matrices[i * 16 + 15] = 1;
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
 }

@@ -4,12 +4,11 @@
 import {
   Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial,
 } from '../three.js';
-import { DIRECTIONS } from '../logic/hex.js';
+import { DIRECTIONS, plane } from '../logic/hex.js';
 import { CELL, COLORS, LINE_HEIGHT } from './look.js';
 import { Shape } from './shape.js';
 
 const CAPACITY = 460;
-const SQRT3 = Math.sqrt(3);
 
 const PAINTS = { blue: COLORS.blue, red: COLORS.red, ink: COLORS.ink, gold: '#C98A1B', white: '#FFFFFF' };
 
@@ -33,8 +32,9 @@ function stretch(bars, from, to, { y, width, dash, gap }) {
 const spot = (cell) => ({ x: cell.x * CELL, z: cell.z * CELL });
 
 export class Lines {
-  constructor(cells) {
+  constructor(cells, frame) {
     this.cells = cells;
+    this.frame = frame;
     const geometry = new Shape().at([0, -0.5, 0], (s) => s.box([1, 1, 1], '#FFFFFF', { floor: true })).geometry({ baked: true });
     this.object = new InstancedMesh(geometry, new MeshBasicMaterial({ vertexColors: true }), CAPACITY);
     this.object.frustumCulled = false;
@@ -48,9 +48,9 @@ export class Lines {
     this.paints = Object.fromEntries(Object.entries(PAINTS).map(([name, color]) => [name, new Color(color)]));
   }
 
-  #keep(name, color, reach, bars, lying = false) {
+  #keep(name, color, reach, bars, { lying = false, free = false } = {}) {
     this.lines.set(name, {
-      color, reach, bars, lying,
+      color, reach, bars, lying, free,
     });
     this.all = [...this.lines.values()];
     this.changed = true;
@@ -131,8 +131,7 @@ export class Lines {
     for (const cell of cells) {
       DIRECTIONS.forEach(([dq, dr], i) => {
         if (inside.has(cell.neighbors[i])) return;
-        const nx = SQRT3 * (dq + dr / 2);
-        const nz = 1.5 * dr;
+        const { x: nx, z: nz } = plane(dq, dr);
         const length = Math.hypot(nx, nz);
         bars.push({
           x: (cell.x + nx * 0.49) * CELL,
@@ -149,22 +148,23 @@ export class Lines {
       });
     }
     bars.sort((a, b) => Math.atan2(a.z - cz, a.x - cx) - Math.atan2(b.z - cz, b.x - cx));
-    this.#keep(name, color, reach, bars, true);
+    this.#keep(name, color, reach, bars, { lying: true });
   }
 
-  /** One long bar from a point on the table to somewhere beyond the horizon. */
-  beam(name, { x, y, z }, { ux, uz, length }, { color = 'red', reach = 1 } = {}) {
+  /** One long bar from a cell to somewhere beyond the horizon, over everything. */
+  beam(name, cell, { ux, uz, length }, { color = 'red', reach = 1 } = {}) {
+    const from = spot(cell);
     const bars = [];
     const pieces = 24;
     for (let i = 0; i < pieces; i += 1) {
       const near = (i / pieces) ** 3 * length;
       const far = ((i + 1) / pieces) ** 3 * length;
-      const size = 0.0034 + near * 0.0022;
+      const size = 0.003 + near * 0.0026;
       bars.push({
-        x: x + (ux * (near + far)) / 2, y, z: z + (uz * (near + far)) / 2, ux, uz, length: far - near, width: size, height: size,
+        x: from.x + (ux * (near + far)) / 2, y: LINE_HEIGHT, z: from.z + (uz * (near + far)) / 2, ux, uz, length: far - near, width: size, height: size,
       });
     }
-    this.#keep(name, color, reach, bars);
+    this.#keep(name, color, reach, bars, { free: true });
   }
 
   reach(name, u) {
@@ -196,10 +196,12 @@ export class Lines {
   }
 
   update() {
-    if (!this.changed && !this.cells.restless) return;
+    if (!this.changed && !this.cells.restless && !this.frame.moving) return;
     this.changed = false;
     const matrices = this.object.instanceMatrix.array;
     const colors = this.object.instanceColor.array;
+    // Enlarged with the sea, but less: they stay lines.
+    const thin = this.frame.scale ** -0.45;
     let count = 0;
     for (const line of this.all) {
       const { bars } = line;
@@ -208,13 +210,14 @@ export class Lines {
       const drawn = line.reach * bars.length;
       for (let i = 0; i < drawn && count < CAPACITY; i += 1) {
         const bar = bars[i];
+        if (!line.free && !this.frame.covers(bar.x / CELL, bar.z / CELL)) continue;
         const part = Math.min(1, drawn - i);
         const length = bar.length * part;
         const back = (bar.length - length) / 2;
         const m = count * 16;
         matrices[m] = bar.ux * length; matrices[m + 1] = 0; matrices[m + 2] = bar.uz * length; matrices[m + 3] = 0;
-        matrices[m + 4] = 0; matrices[m + 5] = bar.height; matrices[m + 6] = 0; matrices[m + 7] = 0;
-        matrices[m + 8] = -bar.uz * bar.width; matrices[m + 9] = 0; matrices[m + 10] = bar.ux * bar.width; matrices[m + 11] = 0;
+        matrices[m + 4] = 0; matrices[m + 5] = bar.height * thin; matrices[m + 6] = 0; matrices[m + 7] = 0;
+        matrices[m + 8] = -bar.uz * bar.width * thin; matrices[m + 9] = 0; matrices[m + 10] = bar.ux * bar.width * thin; matrices[m + 11] = 0;
         matrices[m + 12] = bar.x - bar.ux * back; matrices[m + 13] = bar.y; matrices[m + 14] = bar.z - bar.uz * back; matrices[m + 15] = 1;
         colors[count * 3] = paint.r;
         colors[count * 3 + 1] = paint.g;

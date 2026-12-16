@@ -49,6 +49,11 @@ export class Script {
     this.#run();
   }
 
+  /** Starts later: every cue moves by the same time. */
+  wait(seconds) {
+    this.time = -seconds;
+  }
+
   finish() {
     this.time = Infinity;
     for (const cue of this.cues) cue.end = Math.min(cue.end, Number.MAX_VALUE);

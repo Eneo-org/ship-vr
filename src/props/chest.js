@@ -73,6 +73,7 @@ export function createChest() {
     },
 
     dispose() {
+      object.removeFromParent();
       discard(object);
     },
   };

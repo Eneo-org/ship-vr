@@ -89,7 +89,10 @@ class Button {
       context.fillStyle = text;
       context.textBaseline = 'middle';
       context.textAlign = 'center';
-      const size = Math.min(82, height * 0.5);
+      let size = Math.min(82, height * 0.5);
+      context.font = `${size}px ${TEXT_FONT}`;
+      const room = width - (this.arrow ? 130 : 48);
+      size *= Math.min(1, room / Math.max(1, context.measureText(this.text).width));
       context.font = `${size}px ${TEXT_FONT}`;
       const wide = this.text ? context.measureText(this.text).width : 0;
       const tip = size * 0.36;
@@ -110,9 +113,10 @@ class Button {
   }
 
   set(changes) {
-    const before = `${this.lit}${this.enabled}`;
+    const look = () => `${this.text} ${this.lit} ${this.enabled}`;
+    const before = look();
     Object.assign(this, changes);
-    if (before !== `${this.lit}${this.enabled}`) this.paint();
+    if (before !== look()) this.paint();
   }
 
   /** Presses it, from a distance or at the end of the stroke of a finger. */
@@ -180,11 +184,11 @@ export class Console {
       return button;
     };
     const idle = () => {};
-    this.back = at(new Button({ text: 'Back', arrow: 'left', width: 0.19, act: idle }), -0.21);
+    this.back = at(new Button({ text: 'Back', arrow: 'left', width: 0.21, act: idle }), -0.22);
     this.menu = at(new Button({ text: 'Chapters', width: 0.21, act: idle }), 0);
-    this.next = at(new Button({ text: 'Next', arrow: 'right', width: 0.19, lit: true, act: idle }), 0.21);
+    this.next = at(new Button({ text: 'Next', arrow: 'right', width: 0.21, lit: true, act: idle }), 0.22);
     const main = new Strip({
-      width: 0.66, depth: 0.122, rise: 0.008, z: 0.652, buttons: [this.back, this.menu, this.next],
+      width: 0.69, depth: 0.122, rise: 0.008, z: 0.652, buttons: [this.back, this.menu, this.next],
     });
     this.higher = at(new Button({ arrow: 'up', width: 0.062, act: idle }), -0.037);
     this.lower = at(new Button({ arrow: 'down', width: 0.062, act: idle }), 0.037);
@@ -192,7 +196,7 @@ export class Console {
     this.lifts = new Strip({
       width: 0.17, depth: 0.122, rise: 0.008, z: 0.652, buttons: [this.higher, this.lower],
     });
-    this.lifts.object.position.x = 0.46;
+    this.lifts.object.position.x = 0.475;
     this.object.add(main.object, this.lifts.object);
 
     this.list = [];

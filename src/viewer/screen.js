@@ -3,9 +3,7 @@
 // Only here the camera moves by itself, never in the headset.
 
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from '../three.js';
-import {
-  CELL, NARROW, PARCHMENT, PARCHMENT_PLACES,
-} from '../stage/look.js';
+import { NARROW, PARCHMENT, PARCHMENT_PLACES } from '../stage/look.js';
 
 /** Vertical field of view, in degrees. */
 const FIELD = 40;
@@ -51,27 +49,14 @@ export class ScreenView {
     }
   }
 
-  /** Down to sea level, aboard our Ship, looking towards another cell. */
+  /** From a point of the table towards another, aboard our Ship. */
   lookAlong(from, towards) {
-    const dx = (towards.x - from.x) * CELL;
-    const dz = (towards.z - from.z) * CELL;
+    const dx = towards.x - from.x;
+    const dz = towards.z - from.z;
     Object.assign(this.goal, {
-      turn: Math.atan2(-dx, -dz),
-      lean: 0.03,
-      distance: Math.hypot(dx, dz) * 0.5,
-      x: from.x * CELL + dx * 0.5,
-      y: 0.036,
-      z: from.z * CELL + dz * 0.5,
+      turn: Math.atan2(-dx, -dz), lean: 0.03, distance: Math.hypot(dx, dz) * 0.5, x: from.x + dx * 0.5, y: from.y, z: from.z + dz * 0.5,
     });
     this.stage.ships.aboard = 'ours';
-    this.visiting = true;
-  }
-
-  /** Closer to one cell, from the usual side. */
-  lookAt(cell) {
-    Object.assign(this.goal, {
-      turn: 0, lean: 0.85, distance: 0.62, x: cell.x * CELL * 0.92, y: 0.03, z: cell.z * CELL * 0.92,
-    });
     this.visiting = true;
   }
 

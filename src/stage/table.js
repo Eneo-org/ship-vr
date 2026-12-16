@@ -10,14 +10,15 @@ const TRAY = { inner: 0.532, outer: 0.572, height: 0.02 };
 function tabletop(shape, random) {
   const { width, depth, middle } = TABLE;
   const planks = 7;
-  shape.at([0, -0.075, middle], (s) => s.box([width, 0.07, depth], COLORS.woodDark, { floor: true }));
+  // Thick enough to hide the feet of the cells when the sea is enlarged.
+  shape.at([0, -0.105, middle], (s) => s.box([width, 0.1, depth], COLORS.woodDark, { floor: true }));
   for (let i = 0; i < planks; i += 1) {
     const z = middle - depth / 2 + (i + 0.5) * (depth / planks);
     shape.at([0, -0.006, z], (s) => s.box([width - 0.02, 0.006, depth / planks - 0.006], shade(COLORS.wood, random(-0.2, 0.02))));
   }
   for (const x of [-1, 1]) {
     for (const z of [-1, 1]) {
-      const at = [x * (width / 2 - 0.12), -0.08, middle + z * (depth / 2 - 0.12)];
+      const at = [x * (width / 2 - 0.12), -0.11, middle + z * (depth / 2 - 0.12)];
       shape.at(at, (s) => {
         // The legs go through the deck, so they still touch it when the table is raised.
         s.at([0, -0.14, 0], (leg) => leg.column(8, 0.045, 0.06, 0.14, COLORS.wood, { cap: null }));

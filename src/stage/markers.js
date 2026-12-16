@@ -42,7 +42,9 @@ class Planted {
     for (const name of names) {
       const mesh = new Mesh(geometry, material);
       this.object.add(mesh);
-      this.items[name] = { mesh, pop: new Pop(mesh), cell: null, lift: 0 };
+      this.items[name] = {
+        mesh, pop: new Pop(mesh), cell: null, last: null, lift: 0,
+      };
     }
     this.all = Object.values(this.items);
   }
@@ -52,6 +54,7 @@ class Planted {
     if (item.cell !== cell) item.pop.restart();
     item.pop.show();
     item.cell = cell;
+    item.last = cell;
     item.lift = lift;
   }
 
@@ -64,11 +67,15 @@ class Planted {
     for (const name of Object.keys(this.items)) this.pull(name);
   }
 
-  update(dt, cells, sway) {
+  /** `growth` says how much of an enlargement of the sea they follow. */
+  update(dt, { cells, frame }, sway, growth) {
+    const size = frame.scale ** (growth - 1);
     for (const item of this.all) {
       item.pop.update(dt);
-      const { cell } = item;
-      if (cell) item.mesh.position.set(cell.x * CELL, cells.levelOf(cell) + item.lift + sway, cell.z * CELL);
+      const cell = item.last;
+      if (!cell) continue;
+      item.mesh.position.set(cell.x * CELL, cells.levelOf(cell) + item.lift + sway * size, cell.z * CELL);
+      item.mesh.scale.setScalar(Math.max(1e-4, item.pop.size * size * frame.presence(cell.x, cell.z)));
     }
   }
 
@@ -80,8 +87,9 @@ class Planted {
 }
 
 export class Markers {
-  constructor(cells) {
+  constructor(cells, frame) {
     this.cells = cells;
+    this.frame = frame;
     this.time = 0;
     const material = new MeshLambertMaterial({ vertexColors: true });
     this.flags = new Planted(flagShape(), material, ['place', 'goal']);
@@ -122,9 +130,10 @@ export class Markers {
 
   update(dt) {
     this.time += dt;
-    this.flags.update(dt, this.cells, 0);
-    this.crosses.update(dt, this.cells, 0);
-    this.alerts.update(dt, this.cells, 0.003 * Math.sin(this.time * 4));
+    this.flags.update(dt, this, 0, 0.55);
+    // The cross lies on its cell and grows with it.
+    this.crosses.update(dt, this, 0, 1);
+    this.alerts.update(dt, this, 0.003 * Math.sin(this.time * 4), 0.6);
   }
 
   snapshot() {

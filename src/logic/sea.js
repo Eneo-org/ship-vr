@@ -1,8 +1,6 @@
 // The sea of data/mappa.json. Every cell is one shared object, so cells compare with ===.
 
-import { DIRECTIONS } from './hex.js';
-
-const SQRT3 = Math.sqrt(3);
+import { DIRECTIONS, plane } from './hex.js';
 
 export function createSea({ radius, terrain, treasure, candidateOrder }) {
   const span = 2 * radius + 1;
@@ -15,8 +13,7 @@ export function createSea({ radius, terrain, treasure, candidateOrder }) {
         index: cells.length,
         q,
         r,
-        x: SQRT3 * (q + r / 2),
-        z: 1.5 * r,
+        ...plane(q, r),
         terrain: 'water',
         island: null,
         neighbors: null,

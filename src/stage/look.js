@@ -76,6 +76,10 @@ export const NARROW = 1.25;
  * upright the sides of the table are out of sight, but the parchment leaves room at the back.
  */
 export const PLACES = {
-  wide: { signpost: [-0.665, -0.43, 0.32], wind: [-0.655, 0.385, 0], balance: [0.665, -0.36, -0.34] },
-  narrow: { signpost: [-0.36, -0.64, 0.12], wind: [0.02, -0.64, 0], balance: [0.34, -0.68, -0.1] },
+  wide: {
+    signpost: [-0.665, -0.43, 0.32], wind: [-0.655, 0.385, 0], balance: [0.665, -0.36, -0.34], crate: [-0.655, 0.385, 0.25],
+  },
+  narrow: {
+    signpost: [-0.36, -0.64, 0.12], wind: [0.02, -0.64, 0], balance: [0.34, -0.68, -0.1], crate: [0.36, -0.64, -0.15],
+  },
 };

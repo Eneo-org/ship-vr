@@ -4,44 +4,50 @@ import { holds } from '../logic/clues.js';
 import { obstacle } from '../logic/sight.js';
 import { settle } from '../stage/script.js';
 
+const fleetOf = ({ sea, ours, hidden, seen }) => [ours, hidden, seen].map((cell) => sea.at(...cell));
+
 export default {
   id: 'debug',
 
   /** Where the Island stops the ray: at its shore, about one cell radius before its centre. */
-  plan({ sea, ours, hidden }) {
-    const [from, to] = [ours, hidden].map((cell) => sea.at(...cell));
-    const { along } = obstacle(sea, from, to);
+  plan(state) {
+    const [from, to] = fleetOf(state);
+    const { along } = obstacle(state.sea, from, to);
     return { shore: along - 1.12 / Math.hypot(to.x - from.x, to.z - from.z) };
   },
 
-  enter(stage, { sea, possible, ours, hidden, seen }) {
-    const [us, red, dark] = [ours, hidden, seen].map((cell) => sea.at(...cell));
-    possible.forEach((cell) => stage.cells.weigh(cell, 1));
+  enter(stage, state) {
+    const [us, red, dark] = fleetOf(state);
+    const { sea } = state;
+    state.possible.forEach((cell) => stage.cells.weigh(cell, 1));
     stage.ships.place('ours', us, dark);
-    stage.ships.place('red', red, sea.at(red.q + 1, red.r));
+    // Along the shore: a Ship is longer than its cell.
+    stage.ships.place('red', red, sea.at(red.q, red.r + 1));
     stage.ships.place('dark', dark, sea.at(dark.q - 1, dark.r + 1));
+    stage.zoom([us, red, dark], 2);
   },
 
   steps: {
-    sight(stage, { sea, ours, hidden, seen, plan }, script) {
-      const [us, red, dark] = [ours, hidden, seen].map((cell) => sea.at(...cell));
+    sight(stage, state, script) {
+      const [us, red, dark] = fleetOf(state);
+      const { shore } = state.plan;
       stage.lines.ray('seen', us, dark, { start: 0.1, end: 0.88, reach: 0 });
-      stage.lines.ray('hidden', us, red, { color: 'red', start: 0.1, end: plan.shore, reach: 0 });
-      script.tween(0.7, 0.8, (u) => stage.lines.reach('seen', settle(u)));
-      script.tween(1.9, 0.6, (u) => stage.lines.reach('hidden', settle(u)));
-      script.at(2.5, () => stage.lines.barrier('stop', us, red, plan.shore));
+      stage.lines.ray('hidden', us, red, { color: 'red', start: 0.1, end: shore, reach: 0 });
+      script.tween(0.3, 0.8, (u) => stage.lines.reach('seen', settle(u)));
+      script.tween(1.4, 0.6, (u) => stage.lines.reach('hidden', settle(u)));
+      script.at(2, () => stage.lines.barrier('stop', us, red, shore));
     },
 
-    leak(stage, { sea, ours, hidden }, script) {
-      const [us, red] = [ours, hidden].map((cell) => sea.at(...cell));
+    leak(stage, state, script) {
+      const [us, red] = fleetOf(state);
       stage.lines.leap('leak', us, red, { reach: 0 });
       script.tween(0.3, 1, (u) => stage.lines.reach('leak', u));
       script.at(1.3, () => stage.markers.alert('first', red));
       stage.suggestView(us, red);
     },
 
-    hull(stage, { sea, seen }, script) {
-      const dark = sea.at(...seen);
+    hull(stage, state, script) {
+      const [, , dark] = fleetOf(state);
       for (const name of ['seen', 'hidden', 'stop', 'leak']) stage.lines.erase(name);
       stage.markers.calm('first');
       stage.ships.hull('dark', 1);
@@ -61,6 +67,8 @@ export default {
       const inFirst = possible.filter((cell) => holds(first, cell));
       const outside = possible.filter((cell) => !holds(first, cell));
 
+      // The two Clues reach every side of the sea.
+      stage.zoom();
       stage.ships.hull('dark', null);
       stage.markers.calm('second');
       for (const team of ['ours', 'red', 'dark']) stage.ships.hide(team);

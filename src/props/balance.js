@@ -7,7 +7,6 @@ import {
 import { Board, label, plank } from '../stage/board.js';
 import { COLORS } from '../stage/look.js';
 import { Shape } from '../stage/shape.js';
-import { shipGeometry } from '../stage/ships.js';
 import { discard } from '../stage/discard.js';
 
 const ARM = 0.15;
@@ -88,24 +87,6 @@ export function createBalance() {
   board.object.rotation.x = -0.35;
   object.add(board.object);
 
-  // The race: a rival sails towards its flag while the threshold goes up.
-  const race = new Group();
-  const track = new Shape();
-  track.box([0.3, 0.004, 0.034], COLORS.paperEdge);
-  for (let i = 0; i < 9; i += 1) track.at([-0.12 + i * 0.03, 0.004, 0], (s) => s.box([0.014, 0.0008, 0.0035], COLORS.red));
-  track.at([-0.138, 0.004, 0], (s) => {
-    s.column(6, 0.0016, 0.0013, 0.06, COLORS.woodDark);
-    s.triangle([0, 0.06, 0], [0, 0.038, 0], [0.03, 0.049, 0], COLORS.red);
-    s.triangle([0.03, 0.049, 0], [0, 0.038, 0], [0, 0.06, 0], COLORS.red);
-  });
-  const rival = new Mesh(shipGeometry('red'), material);
-  rival.rotation.y = Math.PI;
-  rival.position.set(0.125, 0.004, 0);
-  race.add(new Mesh(track.geometry(), material), rival);
-  race.position.set(0, 0, 0.2);
-  race.visible = false;
-  object.add(race);
-
   const both = [pans.clue, pans.search];
   let tilt = 0;
   let stale = true;
@@ -124,12 +105,6 @@ export function createBalance() {
       if (pans[name].coins.count === coins) return;
       pans[name].coins.count = coins;
       stale = true;
-    },
-
-    /** How close the rival is to winning, from 0 to 1. */
-    rival(u) {
-      race.visible = true;
-      rival.position.x = 0.125 - 0.2 * u;
     },
 
     update(dt) {
@@ -155,6 +130,7 @@ export function createBalance() {
     },
 
     dispose() {
+      object.removeFromParent();
       discard(object);
     },
   };

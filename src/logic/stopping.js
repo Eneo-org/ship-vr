@@ -6,7 +6,7 @@ import { landings } from './sea.js';
 import { earliestArrivals, findRoute } from './route.js';
 
 /** Rounds at an Island: moor, ask, wait, ask again. */
-export const STAY = { moor: 1, ask: 1, wait: 3, askAgain: 1 };
+const STAY = { moor: 1, ask: 1, wait: 3, askAgain: 1 };
 export const STAY_ROUNDS = STAY.moor + STAY.ask + STAY.wait + STAY.askAgain;
 
 /** The search starts when it costs less than this many Clues; more when a rival is about to win. */

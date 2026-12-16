@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { data, sea, wind } from './world.js';
 import { CLUES } from '../src/story.js';
 import { holds } from '../src/logic/clues.js';
+import { framing } from '../src/logic/framing.js';
 import { distance, opposite } from '../src/logic/hex.js';
 import { chance, percent, weigh } from '../src/logic/odds.js';
 import { findRoute } from '../src/logic/route.js';
@@ -131,4 +132,17 @@ test('the closest Island from the corner is the first one of the story', () => {
   const clue = nextClue(sea, wind, { from: sea.at(12, -12), round: 1, visited: [] });
   assert.equal(clue.island, 0);
   assert.equal(clue.route.arrival, 2);
+});
+
+test('framing finds the smallest hexagon around some cells, and gives up when they are everywhere', () => {
+  const corner = framing(sea, [sea.at(12, -12)]);
+  assert.ok(distance(corner.center, sea.at(12, -12)) <= corner.radius);
+  assert.ok(distance(corner.center, sea.at(0, 0)) + corner.radius <= sea.radius);
+
+  const few = [sea.at(8, -8), sea.at(6, -10), sea.at(8, -11)];
+  const { center, radius } = framing(sea, few);
+  assert.ok(few.every((cell) => distance(center, cell) <= radius - 1 || distance(cell, sea.at(0, 0)) === sea.radius));
+  assert.ok(radius <= 4);
+
+  assert.equal(framing(sea, [sea.at(12, -12), sea.at(-12, 12)]), null);
 });

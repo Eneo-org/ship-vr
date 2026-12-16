@@ -4,10 +4,12 @@
 import {
   AmbientLight, DirectionalLight, Group, Scene, Vector3,
 } from '../three.js';
+import { framing } from '../logic/framing.js';
 import { Cells } from './cells.js';
 import { Console } from './console.js';
 import { Courier } from './courier.js';
-import { createLand } from './land.js';
+import { Frame } from './frame.js';
+import { Land } from './land.js';
 import { Lines } from './lines.js';
 import { CELL, PLACES, TABLE } from './look.js';
 import { Markers } from './markers.js';
@@ -33,26 +35,30 @@ export class Stage {
     this.top = new Group();
     this.top.position.set(0, TABLE.standing, -TABLE.distance);
     this.scene.add(this.top);
+    /** The sea and what is on it: this is what a scene can enlarge. */
+    this.chart = new Group();
 
-    this.cells = new Cells(sea);
-    this.ships = new Ships(this.cells);
-    this.lines = new Lines(this.cells);
-    this.markers = new Markers(this.cells);
-    this.courier = new Courier();
+    this.frame = new Frame(sea);
+    this.cells = new Cells(sea, this.frame);
+    this.land = new Land(sea, this.frame);
+    this.ships = new Ships(this.cells, this.frame);
+    this.lines = new Lines(this.cells, this.frame);
+    this.markers = new Markers(this.cells, this.frame);
+    this.tags = new Tags(this.cells, this.frame);
+    this.courier = new Courier(this.frame);
     this.signpost = new Signpost();
-    this.tags = new Tags(this.cells);
     this.wind = new WindRose();
     this.parchment = new Parchment();
     this.console = new Console();
-    this.parts = [
-      this.cells, this.ships, this.lines, this.markers, this.courier, this.signpost, this.tags,
-      this.wind, this.parchment, this.console,
-    ];
-    this.top.add(createTable(), createLand(sea), ...this.parts.map((part) => part.object));
 
+    const onSea = [this.cells, this.land, this.ships, this.lines, this.markers, this.tags];
+    const onTable = [this.courier, this.signpost, this.wind, this.parchment, this.console];
+    this.parts = [...onSea, ...onTable];
+    this.chart.add(...onSea.map((part) => part.object));
+    this.top.add(createTable(), this.chart, ...onTable.map((part) => part.object));
     this.arrange('screen');
 
-    /** Called when the viewer of a screen asks for another view: { cell, towards }. */
+    /** Called with two points of the table when a screen asks to look from sea level. */
     this.onView = () => {};
     this.eye = new Vector3(0, 1, 1);
     this.lifting = 0;
@@ -73,28 +79,38 @@ export class Stage {
     object.rotation.y = turn;
   }
 
-  /** A point above a cell, in metres from the centre of the sea. */
+  /**
+   * Enlarges the part of the sea around some cells until it fills the tray, with `margin` more
+   * cells around them. With no cells, or when they are nearly everywhere, shows the whole sea.
+   */
+  zoom(cells = null, margin = 1) {
+    this.frame.show(cells && framing(this.sea, cells, margin));
+  }
+
+  /** A point of the table above a cell; the height is enlarged with the sea. */
   above(cell, height = 0) {
-    return { x: cell.x * CELL, y: this.cells.levelOf(cell) + height, z: cell.z * CELL };
+    const { x, z, scale } = this.frame.goal;
+    return {
+      x: (cell.x - x) * CELL * scale,
+      y: (this.cells.levelOf(cell) + height) * scale,
+      z: (cell.z - z) * CELL * scale,
+    };
+  }
+
+  /** A point on the way from a cell to another. */
+  between(from, to, part, height = 0) {
+    const [a, b] = [this.above(from, height), this.above(to, height)];
+    return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part, z: a.z + (b.z - a.z) * part };
   }
 
   /** Offers to look along a line from sea level; in the headset one just bends down. */
-  suggestView(cell, towards) {
-    this.console.suggest('Look from sea level', () => this.onView({ cell, towards }));
+  suggestView(from, towards) {
+    this.console.suggest('Look from sea level', () => this.onView(this.above(from, 0.03), this.above(towards, 0.03)));
   }
 
-  /** The same, for what happens in a small corner of the sea. */
-  suggestCloser(cell) {
-    this.console.suggest('Look closer', () => this.onView({ cell }));
-  }
-
-  /** For objects that belong to one scene. */
-  add(object) {
-    this.top.add(object);
-  }
-
-  remove(object) {
-    this.top.remove(object);
+  /** For objects that belong to one scene: on the table, or on the sea and enlarged with it. */
+  add(object, { onSea = false } = {}) {
+    (onSea ? this.chart : this.top).add(object);
   }
 
   get height() {
@@ -114,6 +130,7 @@ export class Stage {
 
   /** Back to an empty sea. What was shown before fades by itself while the new scene enters. */
   reset() {
+    this.zoom();
     for (const part of this.parts) part.reset?.();
   }
 
@@ -125,13 +142,20 @@ export class Stage {
       this.height += this.lifting - left;
       this.lifting = left;
     }
+    this.frame.update(dt);
+    const { x, z, scale } = this.frame;
+    this.chart.scale.setScalar(scale);
+    this.chart.position.set(-x * CELL * scale, 0, -z * CELL * scale);
     this.eye.copy(eye).sub(this.top.position);
+    // From sea level one looks with bare eyes: no rays in front of them.
+    this.lines.object.visible = this.ships.aboard === null;
     for (const part of this.parts) part.update?.(dt, this.eye);
   }
 
   /** The meaning of what is on stage, without animations: equal states give equal snapshots. */
   snapshot() {
     return {
+      frame: this.frame.snapshot(),
       cells: this.cells.snapshot(),
       ships: this.ships.snapshot(),
       lines: this.lines.snapshot(),

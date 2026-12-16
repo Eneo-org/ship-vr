@@ -173,7 +173,7 @@ export class Headset {
     if (!button && !area && hand.tip.near) return;
     this.sincePress = 0;
     if (button) button.press();
-    else if (area) this.director.goTo(...area.stop);
+    else if (area) this.director.choose(area);
     else this.director.next();
   }
 

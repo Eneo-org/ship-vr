@@ -1,7 +1,8 @@
 // Every word on the parchment. A step has at most two short sentences.
 //
 //   **blue** and __red__ stand out; {name} is a number worked out by the scene.
-//   A step is a list of sentences, or { title, stamp, lines, figures } to change more.
+//   A step is a list of sentences, or { title, stamp, lines, figures } to change more, or
+//   { parts } with one of the two for every press, when the step takes more than one.
 
 export const TEXTS = {
   opening: {
@@ -34,7 +35,8 @@ export const TEXTS = {
 
   firstIsland: {
     title: 'The first Island',
-    sail: ['Round 1: the Ship leaves its corner for the closest Island.'],
+    plan: ['Round 1: the Ship is about to leave its corner for the closest Island.'],
+    sail: ['One round, one move: next it asks the Island for a Clue.'],
     moor: ['It moors, asks and waits: the first Clue comes at round **{answer}**.'],
   },
 
@@ -89,13 +91,20 @@ export const TEXTS = {
     ],
     wind: [
       'The plan already knows the wind of every round.',
-      'The __red__ side is closed: the Ship waits or turns only where it pays.',
+      'The arrow is where it blows, the __red__ side is closed.',
     ],
+    turn: {
+      parts: [
+        ['Round **{turn}**: the wind turns, and closes the way straight on.'],
+        ['The route was already planned to turn here, instead of waiting for the wind.'],
+      ],
+    },
   },
 
   leaving: {
     title: 'Towards the second Island',
-    sail: ['Back to the match: at round **{start}** the Ship goes for another Clue.'],
+    plan: ['Back to the match: at round **{start}** the Ship goes for another Clue.'],
+    sail: ['One press, one round: the wind changes, and the route already counts it.'],
   },
 
   rocks: {
@@ -112,14 +121,19 @@ export const TEXTS = {
 
   arriving: {
     title: 'Towards the second Island',
-    sail: ['Back to the match: at round **{arrival}** the Ship reaches the second Island.'],
+    plan: ['Back to the match, round **{start}**: the second Island is close.'],
+    sail: ['At round **{arrival}** the Ship reaches the Island.'],
   },
 
   safe: {
     title: 'Safe Clues',
-    absurd: [
-      'A whole component dedicated to sanitizing the input.',
-      'This Clue is centred billions of cells away: __turned back__, and the sea does not move.',
+    given: [
+      'A whole component dedicated to sanitizing the Clues of other Ships.',
+      'This one is centred billions of cells away: __turned back__.',
+    ],
+    inherited: [
+      'The Clues inherited from a Ship we sank go through the same check.',
+      'This one makes sense, and goes on to the brain.',
     ],
     numbers: {
       figures: [
@@ -129,7 +143,7 @@ export const TEXTS = {
       ],
     },
     quarantine: [
-      'If a message does harm all the same, it goes into __quarantine__.',
+      'If a Clue does harm all the same, it goes into __quarantine__.',
     ],
     rebuild: [
       'The sea goes back to the start, and the earlier Clues are applied again without it.',
@@ -143,15 +157,15 @@ export const TEXTS = {
       'The Treasure, under the __red cross__, is at **{even}**.',
     ],
     lie: [
-      'An uncertain Clue multiplies by **8** the cells it points to.',
-      'This one is __false__: the Treasure drops to **{lie}**.',
+      'The Clue we inherited multiplies by **8** the cells it points to.',
+      'It is __false__: the Treasure drops to **{lie}**.',
     ],
     west: [
-      'A true one lifts its own cells to 8, a tie.',
+      'Another Ship gives us a true one: its cells go to 8 too, a tie.',
       'The Treasure rises to **{west}**.',
     ],
     south: [
-      'Another true one: where they agree, 8 × 8 = **64**.',
+      'Then another true one: where the two agree, 8 × 8 = **64**.',
       'The Treasure rises to **{south}**.',
     ],
   },
@@ -169,7 +183,10 @@ export const TEXTS = {
     ],
     declared: [
       'Two wrong declarations by the rivals rule out 2 more: **{declared}** left.',
+    ],
+    order: [
       'Facts rule cells out, opinions only change the order in which we try them.',
+      'The Clue still uncertain does not point to the lone **8**: it comes last.',
     ],
   },
 
@@ -183,7 +200,8 @@ export const TEXTS = {
 
   lastLeg: {
     title: 'The search',
-    sail: ['The best cell first: the most likely for the rounds it takes.'],
+    plan: ['The best cell first: the most likely for the rounds it takes.'],
+    sail: ['At round **{arrival}** the Ship is on it.'],
   },
 
   treasure: {

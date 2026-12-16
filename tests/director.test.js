@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { sea, wind } from './world.js';
 import { Director } from '../src/director.js';
 import { Stage } from '../src/stage/stage.js';
-import { STORY } from '../src/story.js';
+import { holds } from '../src/logic/clues.js';
+import { CLUES, STORY } from '../src/story.js';
 
 const EYE = { x: 0, y: 1.6, z: 0 };
 
@@ -22,7 +23,7 @@ function watch(director, seconds = 16) {
 }
 
 const places = (director) => director.lines.flatMap((line, index) => (
-  line.steps.map((name, step) => ({ index, step, name: `${line.texts.title}, ${name}` }))
+  line.steps.map(({ name, part }, step) => ({ index, step, name: `${line.texts.title}, ${name} ${part + 1}` }))
 ));
 
 test('every step looks the same from the one before, from the menu, from the one after and in a hurry', async () => {
@@ -104,8 +105,8 @@ test('every step has its words: at most two short sentences, with every number i
 test('the numbers on the parchment are the ones worked out for this match', async () => {
   const director = await create();
   const words = (scene, name) => {
-    const index = director.lines.findIndex((line) => line.scene.id === scene && line.steps.includes(name));
-    director.goTo(index, director.lines[index].steps.indexOf(name));
+    const index = director.lines.findIndex((line) => line.scene.id === scene && line.steps.some((step) => step.name === name));
+    director.goTo(index, director.lines[index].steps.findIndex((step) => step.name === name));
     return director.stage.snapshot().parchment.lines.join(' ').replace(/\*\*|__/g, '');
   };
   assert.match(words('stop', 'compare'), /costs 14 rounds, trying the 51 cells 59/);
@@ -131,4 +132,60 @@ test('every scene has the same interface', async () => {
     assert.equal(typeof scene.enter, 'function');
     assert.ok(Object.values(scene.steps).every((step) => typeof step === 'function'));
   }
+});
+
+test('rounds go by only when Next is pressed, one at a time while the Ship sails', async () => {
+  const director = await create();
+  const { stage } = director;
+  const round = () => stage.signpost.snapshot().find((row) => row.startsWith('Round ')) ?? '';
+  for (const { index, step, name } of places(director)) {
+    director.goTo(index, step);
+    const seen = [round()];
+    for (let t = 0; t < 20; t += 1 / 20) {
+      director.update(1 / 20);
+      stage.update(1 / 20, EYE);
+      if (round() !== seen[seen.length - 1]) seen.push(round());
+    }
+    assert.ok(seen.length <= 2, `${name}: ${seen.join(', ')}`);
+    if (seen.length < 2 || director.lines[index].steps[step].name === 'moor') continue;
+    const [before, after] = seen.map((text) => Number(text.slice(6)));
+    assert.equal(after, before + 1, name);
+  }
+});
+
+test('the Ships set out from the two corners next to the viewer', async () => {
+  const director = await create();
+  const near = [...sea.cells].sort((a, b) => b.z - a.z || Math.abs(b.x) - Math.abs(a.x)).slice(0, 2);
+  for (const scene of ['opening', 'route']) {
+    const index = director.lines.findIndex((line) => line.scene.id === scene);
+    director.goTo(index, 0);
+    const [q, r] = director.stage.snapshot().ships.ours;
+    assert.ok(near.includes(sea.at(q, r)), `${scene} starts in (${q}, ${r})`);
+  }
+});
+
+test('what happens in a corner fills the tray, what crosses the sea leaves it whole', async () => {
+  const director = await create();
+  const view = (scene, name) => {
+    const index = director.lines.findIndex((line) => line.scene.id === scene && line.steps.some((step) => step.name === name));
+    director.goTo(index, director.lines[index].steps.findIndex((step) => step.name === name));
+    return director.stage.snapshot().frame;
+  };
+  for (const [scene, name] of [['opening', 'welcome'], ['debug', 'islands'], ['slices', 'first'], ['route', 'dijkstra'], ['route', 'astar'], ['safe', 'rebuild']]) {
+    assert.equal(view(scene, name), 'whole', name);
+  }
+  for (const [scene, name] of [['debug', 'sight'], ['stop', 'rival'], ['route', 'wind'], ['rocks', 'ways'], ['rocks', 'penalty'], ['safe', 'given'], ['treasure', 'found']]) {
+    assert.match(view(scene, name), /up to [2345]$/, name);
+  }
+});
+
+test('the cell with less odds than the others is outside the uncertain Clue, and comes last', async () => {
+  const director = await create();
+  const line = director.lines.find(({ steps }) => steps.some(({ name }) => name === 'order'));
+  const { order } = line.plan;
+  const last = order[order.length - 1];
+  assert.deepEqual([last.q, last.r], [9, 1]);
+  assert.equal(order[0], sea.treasure);
+  assert.ok(!holds(CLUES.west, last) && holds(CLUES.south, last));
+  assert.ok(order.slice(0, -1).every((cell) => holds(CLUES.west, cell) && holds(CLUES.south, cell)));
 });

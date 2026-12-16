@@ -11,7 +11,8 @@ import { CELL, COLORS, HEIGHTS } from './look.js';
 import { Shape } from './shape.js';
 
 const BEVEL = 0.0017;
-const DEPTH = 0.045;
+/** Enough to hide the foot of the land behind the lowest cell. */
+const DEPTH = 0.034;
 const MARK = CELL * 0.74;
 
 /** How the spring under each cell behaves: quick, with a hint of bounce. */
@@ -111,9 +112,10 @@ function drawMarks(context) {
 }
 
 export class Cells {
-  constructor(sea) {
+  constructor(sea, frame) {
     const count = sea.cells.length;
     this.sea = sea;
+    this.frame = frame;
     this.looks = new Array(count).fill('');
     this.marks = new Array(count).fill(null);
     this.goal = new Float32Array(count);
@@ -205,6 +207,11 @@ export class Cells {
     this.restless = true;
   }
 
+  /** Cleans every cell with that mark. */
+  clear(name) {
+    for (const cell of this.sea.cells) if (this.marks[cell.index] === name) this.mark(cell, null);
+  }
+
   /** A passing wave: only for the eye, the cell goes back where it was. */
   ripple(cell, amount = 0.006) {
     this.swell[cell.index] = amount;
@@ -235,7 +242,7 @@ export class Cells {
   }
 
   update(dt) {
-    if (!this.restless) return;
+    if (!this.restless && !this.frame.moving) return;
     const matrices = this.columns.instanceMatrix.array;
     const shown = this.columns.instanceColor.array;
     const step = Math.min(dt, 1 / 30);
@@ -259,7 +266,12 @@ export class Cells {
         bump = this.swell[i] * Math.sin(Math.PI * Math.min(1, this.swellTime[i] / RIPPLE));
         moving = true;
       }
-      matrices[i * 16 + 13] = this.level[i] + bump;
+      const { x, z } = this.sea.cells[i];
+      const size = this.frame.presence(x, z);
+      matrices[i * 16] = size;
+      matrices[i * 16 + 10] = size;
+      // A cell on its way out of the tray goes down while it shrinks.
+      matrices[i * 16 + 13] = this.level[i] + bump - (1 - size) * 0.02;
 
       for (let k = i * 3; k < i * 3 + 3; k += 1) {
         const change = this.tones[k] - shown[k];
@@ -281,7 +293,7 @@ export class Cells {
   #placeSigns(matrices) {
     const { position, uv } = this.signs.geometry.attributes;
     for (let i = 0; i < this.marks.length; i += 1) {
-      const size = this.marks[i] === null ? 0 : MARK;
+      const size = this.marks[i] === null ? 0 : MARK * matrices[i * 16];
       const { x, z } = this.sea.cells[i];
       const y = matrices[i * 16 + 13] + 0.0007;
       const at = i * 12;

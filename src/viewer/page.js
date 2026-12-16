@@ -43,13 +43,23 @@ export class Page {
 
   /** The menu as a window of the page. Returns true: the parchment has nothing to show. */
   openMenu() {
-    const { title, note, chapters } = this.director.menu();
+    const {
+      title, note, chapters, extra,
+    } = this.director.menu();
     const go = (stop) => () => {
       find('chapters').close();
       this.director.goTo(...stop);
     };
     find('chapters-title').textContent = title;
     find('note').textContent = note;
+    find('extra').hidden = !extra;
+    if (extra) {
+      find('extra').textContent = extra.text;
+      find('extra').onclick = () => {
+        extra.act();
+        find('extra').textContent = this.director.menu().extra.text;
+      };
+    }
     find('list').replaceChildren(...chapters.map((chapter) => {
       const name = element('button', { className: 'chapter', onclick: go(chapter.stop), textContent: chapter.title });
       if (chapter.current) name.setAttribute('aria-current', 'step');

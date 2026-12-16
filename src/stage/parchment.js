@@ -135,7 +135,9 @@ function drawPage(context, {
 }
 
 /** One row per chapter, with its topics on the right. Returns what can be pointed at. */
-function drawMenu(context, { title, note, chapters }) {
+function drawMenu(context, {
+  title, note, chapters, extra,
+}) {
   const areas = [];
   heading(context, title, { x: WIDTH / 2, y: 112, width: 900, size: 74, edge: '#FBF4E0' });
   const top = 146;
@@ -176,8 +178,19 @@ function drawMenu(context, { title, note, chapters }) {
 
   context.textAlign = 'center';
   context.fillStyle = COLORS.title;
-  context.font = `30px ${TEXT_FONT}`;
-  context.fillText(note, WIDTH / 2, HEIGHT - 72);
+  context.font = `29px ${TEXT_FONT}`;
+  context.fillText(note, extra ? WIDTH / 2 - 130 : WIDTH / 2, HEIGHT - 68);
+  if (extra) {
+    const place = {
+      x: WIDTH - 440, y: HEIGHT - 94, width: 270, height: 48,
+    };
+    context.strokeStyle = COLORS.title;
+    context.lineWidth = 2;
+    context.strokeRect(place.x, place.y, place.width, place.height);
+    context.font = `27px ${TEXT_FONT}`;
+    context.fillText(extra.text, place.x + place.width / 2, place.y + place.height / 2 + 2);
+    areas.push({ ...place, act: extra.act });
+  }
   return areas;
 }
 

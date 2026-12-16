@@ -1,22 +1,23 @@
-// The check on incoming Clues, on the side of the sea where the mail arrives: a gate with a
-// bar, a light that tells the verdict, and the crate where a harmful message is put aside.
+// The check on the Clues that come from other Ships: a gate with a bar in front of our Ship,
+// with a light that tells the verdict, and the crate where a harmful message is put aside.
 
 import {
-  DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  Quaternion, Vector3, Euler,
+  DynamicDrawUsage, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Quaternion, Vector3,
 } from '../three.js';
 import { Board, label, plank } from '../stage/board.js';
 import { bottleGeometry } from '../stage/courier.js';
+import { discard } from '../stage/discard.js';
 import { COLORS } from '../stage/look.js';
 import { randomizer, Shape } from '../stage/shape.js';
-import { discard } from '../stage/discard.js';
 
-const GATE = { x: -0.632, z: 0 };
-const CRATE = { x: -0.735, z: -0.175 };
 const RAIN = 22;
+/** The gate stands on one cell of the sea. */
+const SIZE = 0.3;
 
 const LIGHTS = { waiting: '#E9C46A', accepted: '#5FAE6B', refused: '#D8342A' };
 
+/** Messages arrive from the side of -x and, when accepted, leave towards x. */
 function archGeometry() {
   const shape = new Shape();
   for (const z of [-0.062, 0.062]) {
@@ -54,31 +55,17 @@ function crateGeometry() {
   return shape.geometry();
 }
 
+const towards = (value, goal, dt) => value + (goal - value) * (1 - Math.exp(-dt * 8));
+
 export function createGate() {
   const object = new Group();
+  object.scale.setScalar(SIZE);
   const material = new MeshLambertMaterial({ vertexColors: true });
-
   const arch = new Mesh(archGeometry(), material);
-  arch.position.set(GATE.x, 0, GATE.z);
   const bar = new Mesh(barGeometry(), material);
-  bar.position.set(GATE.x - 0.016, 0.046, GATE.z - 0.066);
-  const light = new Mesh(new Shape().ball(0.0145, '#FFFFFF').geometry(), new MeshBasicMaterial({ color: LIGHTS.waiting }));
-  light.position.set(GATE.x, 0.184, GATE.z);
-
-  const crate = new Mesh(crateGeometry(), material);
-  crate.position.set(CRATE.x, 0, CRATE.z);
-  crate.rotation.y = 0.25;
-  const lid = new Mesh(new Shape().at([0, 0, 0.044], (s) => s.box([0.09, 0.007, 0.09], COLORS.wood, { floor: true })).geometry(), material);
-  lid.position.set(0, 0.0525, -0.044);
-  crate.add(lid);
-  const board = new Board({ width: 0.112, height: 0.03, units: 448, thickness: 0.002 });
-  board.draw((context, width, height) => {
-    plank(context, width, height, { fill: COLORS.excluded, edge: COLORS.red });
-    label(context, 'Quarantine', width / 2, height / 2 + 4, 74, COLORS.red);
-  });
-  board.object.position.set(0, 0.018, 0.062);
-  board.object.rotation.x = -0.5;
-  crate.add(board.object);
+  bar.position.set(-0.016, 0.046, -0.066);
+  const light = new Mesh(new Shape().ball(0.0165, '#FFFFFF').geometry(), new MeshBasicMaterial({ color: LIGHTS.waiting }));
+  light.position.set(0, 0.186, 0);
 
   // Extreme Clues thrown at the gate, all bouncing back.
   const random = randomizer(31);
@@ -89,12 +76,12 @@ export function createGate() {
   const drops = Array.from({ length: RAIN }, (_, i) => ({
     phase: i / RAIN,
     speed: random(0.42, 0.62),
-    from: new Vector3(random(-1.15, -0.85), random(0.2, 0.55), random(-0.25, 0.5)),
-    hit: new Vector3(GATE.x - 0.03, random(0.03, 0.11), random(-0.05, 0.05)),
-    to: new Vector3(random(-1.2, -0.85), random(-0.1, 0.25), random(-0.3, 0.6)),
+    from: new Vector3(random(-0.62, -0.36), random(0.1, 0.42), random(-0.32, 0.32)),
+    hit: new Vector3(-0.03, random(0.03, 0.11), random(-0.05, 0.05)),
+    to: new Vector3(random(-0.62, -0.3), random(0.02, 0.12), random(-0.36, 0.36)),
     turn: random(0, 6),
   }));
-  object.add(arch, bar, light, crate, rain);
+  object.add(arch, bar, light, rain);
 
   const place = new Vector3();
   const size = new Vector3();
@@ -103,26 +90,20 @@ export function createGate() {
   const matrix = new Matrix4();
   let time = 0;
   let raised = 0;
-  let raisedGoal = 0;
-  let lifted = 0;
-  let liftedGoal = 0;
+  let goal = 0;
 
   return {
     object,
 
-    points: {
-      front: { x: GATE.x - 0.055, y: 0.05, z: GATE.z },
-      crate: { x: CRATE.x, y: 0.045, z: CRATE.z },
+    /** Turns the gate so that messages from a direction of the table meet its bar. */
+    face(dx, dz) {
+      object.rotation.y = Math.atan2(dz, -dx);
     },
 
     /** "waiting", "accepted" (the bar goes up) or "refused" (the bar stays down). */
     verdict(name) {
       light.material.color.set(LIGHTS[name]);
-      raisedGoal = name === 'accepted' ? 1 : 0;
-    },
-
-    openCrate(open) {
-      liftedGoal = open ? 1 : 0;
+      goal = name === 'accepted' ? 1 : 0;
     },
 
     rain(falling) {
@@ -131,10 +112,8 @@ export function createGate() {
 
     update(dt) {
       time += dt;
-      raised += (raisedGoal - raised) * (1 - Math.exp(-dt * 8));
-      lifted += (liftedGoal - lifted) * (1 - Math.exp(-dt * 8));
+      raised = towards(raised, goal, dt);
       bar.rotation.x = -raised * 1.35;
-      lid.rotation.x = -lifted * 1.9;
       if (!rain.visible) return;
       for (let i = 0; i < RAIN; i += 1) {
         const drop = drops[i];
@@ -145,13 +124,53 @@ export function createGate() {
         else place.lerpVectors(drop.from, drop.hit, t);
         place.y += (back ? 0.5 : 0.14) * t * (1 - t);
         spin.set(0, drop.turn + time, time * (back ? 9 : 2) + drop.turn);
-        size.setScalar(Math.max(0.001, Math.min(1, u * 8, (1 - u) * 5) * 0.8));
+        size.setScalar(Math.max(0.001, Math.min(1, u * 8, (1 - u) * 5) * 0.85));
         rain.setMatrixAt(i, matrix.compose(place, pose.setFromEuler(spin), size));
       }
       rain.instanceMatrix.needsUpdate = true;
     },
 
     dispose() {
+      object.removeFromParent();
+      discard(object);
+    },
+  };
+}
+
+export function createCrate() {
+  const object = new Group();
+  const material = new MeshLambertMaterial({ vertexColors: true });
+  const box = new Mesh(crateGeometry(), material);
+  box.scale.setScalar(1.35);
+  const lid = new Mesh(new Shape().at([0, 0, 0.044], (s) => s.box([0.09, 0.007, 0.09], COLORS.wood, { floor: true })).geometry(), material);
+  lid.position.set(0, 0.0525, -0.044);
+  const board = new Board({ width: 0.112, height: 0.03, units: 448, thickness: 0.002 });
+  board.draw((context, width, height) => {
+    plank(context, width, height, { fill: COLORS.excluded, edge: COLORS.red });
+    label(context, 'Quarantine', width / 2, height / 2 + 4, 74, COLORS.red);
+  });
+  board.object.position.set(0, 0.018, 0.062);
+  board.object.rotation.x = -0.5;
+  box.add(lid, board.object);
+  object.add(box);
+
+  let lifted = 0;
+  let goal = 0;
+
+  return {
+    object,
+
+    open(wide) {
+      goal = wide ? 1 : 0;
+    },
+
+    update(dt) {
+      lifted = towards(lifted, goal, dt);
+      lid.rotation.x = -lifted * 1.9;
+    },
+
+    dispose() {
+      object.removeFromParent();
       discard(object);
     },
   };

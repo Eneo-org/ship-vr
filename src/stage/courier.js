@@ -1,4 +1,4 @@
-// What flies over the sea: bottles with a Clue inside, and the scroll of a move being sent.
+// What flies over the sea: bottles with a Clue inside, the scroll of a move, a cannonball.
 
 import { Group, Mesh, MeshLambertMaterial } from '../three.js';
 import { COLORS } from './look.js';
@@ -30,12 +30,14 @@ function scrollGeometry() {
 const STRAIGHT = {};
 
 export class Courier {
-  constructor() {
+  constructor(frame) {
+    this.frame = frame;
     this.object = new Group();
     const material = new MeshLambertMaterial({ vertexColors: true });
     this.items = {
       bottle: new Mesh(bottleGeometry(), material),
       move: new Mesh(scrollGeometry(), material),
+      ball: new Mesh(new Shape().ball(0.009, '#3A3632').geometry(), material),
     };
     for (const mesh of Object.values(this.items)) {
       mesh.visible = false;
@@ -44,7 +46,7 @@ export class Courier {
   }
 
   /**
-   * Moves the bottle or the scroll along an arc between two points of the table.
+   * Moves one of the items along an arc between two points of the table.
    * At the end it is gone, unless `stay` is set.
    */
   fly(kind, from, to, u, { arc = 0.12, stay = false, spin = 1 } = STRAIGHT) {
@@ -57,7 +59,8 @@ export class Courier {
     );
     const grow = Math.min(1, u * 8);
     const shrink = stay ? 1 : Math.min(1, (1 - u) * 8);
-    mesh.scale.setScalar(Math.max(1e-3, Math.min(grow, shrink)));
+    // Larger when the sea is enlarged, but not as much.
+    mesh.scale.setScalar(Math.max(1e-3, Math.min(grow, shrink)) * this.frame.scale ** 0.55);
     mesh.rotation.set(0, -0.5 + u * spin * 1.4, Math.sin(u * Math.PI * 2 * spin) * 0.5);
   }
 
@@ -66,8 +69,7 @@ export class Courier {
   }
 
   reset() {
-    this.hide('bottle');
-    this.hide('move');
+    for (const kind of Object.keys(this.items)) this.hide(kind);
   }
 
   snapshot() {

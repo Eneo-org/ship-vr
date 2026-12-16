@@ -1,7 +1,7 @@
 // Puts the pieces together: data, stage, director, and the ways of looking at them.
 //
-// Options in the address, for trials: ?stats shows the numbers of every frame, ?scale=1.2 the
-// resolution in the headset (1 is the normal one), ?foveation=0 the blur at the edges (0 to 1).
+// Options in the address, for trials: ?scale=1.2 changes the resolution in the headset (1 is the
+// normal one), ?foveation=0 the blur at the edges (0 to 1).
 
 import { WebGLRenderer } from './three.js';
 import { Director } from './director.js';
@@ -69,12 +69,9 @@ async function start() {
     next: () => director.next(),
     lift: (way) => stage.lift(way * TABLE_STEP),
   });
-  stage.onView = ({ cell, towards }) => {
-    if (towards) screen.lookAlong(cell, towards);
-    else screen.lookAt(cell);
-  };
+  stage.onView = (from, towards) => screen.lookAlong(from, towards);
   screen.onTap = () => director.next();
-  screen.onArea = (area) => director.goTo(...area.stop);
+  screen.onArea = (area) => director.choose(area);
   screen.onBack = () => director.back();
 
   const enter = document.getElementById('vr');
@@ -108,7 +105,17 @@ async function start() {
   fit();
   Object.assign(screen.shown, screen.goal);
 
-  const meter = options.has('stats') ? new Meter(renderer, stage) : null;
+  const meter = new Meter(renderer, stage);
+  const measures = {
+    text: 'Performance: off',
+    act: () => {
+      meter.show(!meter.visible);
+      measures.text = `Performance: ${meter.visible ? 'on' : 'off'}`;
+      director.refreshMenu();
+    },
+  };
+  director.extra = measures;
+
   let last = performance.now();
   renderer.setAnimationLoop((time, frame) => {
     const now = performance.now();
@@ -119,7 +126,7 @@ async function start() {
     director.update(dt);
     stage.update(dt, screen.camera.position);
     renderer.render(stage.scene, screen.camera);
-    meter?.update(dt);
+    meter.update(dt);
   });
 
   director.goTo(0, 0);

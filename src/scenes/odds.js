@@ -4,10 +4,9 @@
 import { holds } from '../logic/clues.js';
 import { momentOf } from '../logic/match.js';
 import { chance, percent, weigh } from '../logic/odds.js';
+import { tryCells } from '../logic/stopping.js';
 import { settle, smooth } from '../stage/script.js';
-import {
-  inWaves, send, SENDER, showMatch,
-} from './common.js';
+import { inWaves, send, showMatch } from './common.js';
 
 /** The uncertain Clues of the match, in the order they arrive; each is also a step. */
 const MAIL = ['lie', 'west', 'south'];
@@ -22,33 +21,39 @@ function middleOf(cells) {
 }
 
 /** Writes on the sea the weights that the Clues received so far give to every cell. */
-function showWeights(stage, { possible, clues }, ids, only = () => true) {
+function showWeights(stage, { possible, clues }, ids) {
   const weights = weigh(possible, ids.map((id) => clues[id]));
   possible.forEach((cell, i) => {
-    if (!only(cell)) return;
     stage.cells.weigh(cell, weights[i]);
     stage.cells.mark(cell, String(weights[i]));
   });
 }
 
-/** A step of MAIL: the bottle lands, its border appears, its cells go up. */
+/**
+ * A step of MAIL: the bottle lands where the Clue points, its border appears, its cells go up.
+ * The first Clue is the one inherited a moment ago, the others are given by another Ship.
+ */
 function arrival(id) {
   return (stage, state, script) => {
+    const { sea, ship, possible } = state;
     const received = MAIL.slice(0, MAIL.indexOf(id) + 1);
     const pointed = area(state, id);
-    const landing = middleOf(pointed);
-    const lifted = inWaves(state.possible.filter((cell) => holds(state.clues[id], cell)), landing);
+    const aimed = possible.filter((cell) => holds(state.clues[id], cell));
+    const landing = middleOf(aimed);
+    const giver = sea.at(...state.giver);
+    const sender = received.length === 1 ? ship : giver;
+    if (sender === giver) stage.ships.place('dark', giver, ship);
     if (received.length > 1) stage.lines.erase(received[received.length - 2]);
     stage.lines.border(id, pointed, { color: id === 'lie' ? 'red' : 'blue', reach: 0 });
     send(stage, script, {
-      kind: 'bottle', time: 0.3, length: 1.4, from: () => SENDER, to: () => stage.above(landing, 0.02), ease: smooth, flight: { arc: 0.2 },
+      kind: 'bottle', time: 0.2, length: 1.2, from: () => stage.above(sender, 0.04), to: () => stage.above(landing, 0.02), ease: smooth, flight: { arc: 0.2 },
     });
-    script.tween(1.6, 0.9, (u) => stage.lines.reach(id, settle(u)));
-    script.each(2.4, 0.8, lifted, (cell) => {
+    script.tween(1.3, 0.9, (u) => stage.lines.reach(id, settle(u)));
+    script.each(2.1, 0.8, inWaves(aimed, landing), (cell) => {
       showWeights(stage, { ...state, possible: [cell] }, received);
       stage.cells.ripple(cell, 0.005);
     });
-    script.at(3.5, () => stage.tags.show('odds', state.sea.treasure, state.plan.numbers[id], id === 'lie' ? 'red' : 'blue'));
+    script.at(3.2, () => stage.tags.show('odds', sea.treasure, state.plan.numbers[id], id === 'lie' ? 'red' : 'blue'));
   };
 }
 
@@ -60,14 +65,22 @@ export default {
     const odds = (ids) => percent(chance(possible, weigh(possible, ids.map((id) => clues[id])), sea.treasure));
     const numbers = { even: odds([]) };
     MAIL.forEach((id, i) => { numbers[id] = odds(MAIL.slice(0, i + 1)); });
-
     if (!state.confirmed) return { numbers };
-    const confirmed = possible.filter((cell) => holds(clues[state.confirmed], cell));
+
     const wrong = sea.list(state.declared);
+    const confirmed = possible.filter((cell) => holds(clues[state.confirmed], cell));
+    const left = confirmed.filter((cell) => !wrong.includes(cell));
+    const standing = state.uncertain.filter((id) => id !== state.discarded);
     return {
       confirmed,
       wrong,
-      numbers: { ...numbers, confirmed: confirmed.length, declared: confirmed.filter((cell) => !wrong.includes(cell)).length },
+      left,
+      /** The Clue that is still an opinion: it decides which cells come first. */
+      opinion: standing.find((id) => id !== state.confirmed),
+      order: tryCells(sea, state.wind, {
+        from: state.ship, round: state.round, cells: left, weights: weigh(left, standing.map((id) => clues[id])),
+      }).order,
+      numbers: { ...numbers, confirmed: confirmed.length, declared: left.length },
     };
   },
 
@@ -84,16 +97,17 @@ export default {
   enter(stage, state) {
     showMatch(stage, state);
     if (state.uncertain.length > 0) showWeights(stage, state, state.uncertain);
+    stage.zoom(state.possible);
   },
 
   steps: {
     even(stage, state, script) {
       const { possible, sea, ship } = state;
-      script.each(0.4, 1.2, inWaves(possible, ship), (cell) => {
+      script.each(0.2, 1.2, inWaves(possible, ship), (cell) => {
         stage.cells.mark(cell, '1');
         stage.cells.ripple(cell, 0.004);
       });
-      script.at(1.8, () => stage.tags.show('odds', sea.treasure, state.plan.numbers.even));
+      script.at(1.5, () => stage.tags.show('odds', sea.treasure, state.plan.numbers.even));
     },
 
     lie: arrival('lie'),
@@ -117,18 +131,27 @@ export default {
       script.at(4.4, () => showWeights(stage, { possible: plan.confirmed, clues }, state.uncertain));
     },
 
-    declared(stage, { plan }, script) {
+    declared(stage, { ship, plan }, script) {
       stage.lines.erase('fact');
-      script.each(0.6, 1, plan.wrong, (cell) => {
+      stage.zoom([ship, ...plan.confirmed]);
+      script.each(0.4, 1, plan.wrong, (cell) => {
         stage.cells.mark(cell, 'declared');
         stage.cells.ripple(cell, 0.008);
       });
-      script.at(2.2, () => {
+      script.at(2, () => {
         plan.wrong.forEach((cell) => stage.cells.exclude(cell));
         stage.signpost.set(1, 'Cells', plan.numbers.declared);
       });
-      const left = plan.confirmed.filter((cell) => !plan.wrong.includes(cell));
-      script.each(3, 0.8, left, (cell) => stage.cells.ripple(cell, 0.006));
+    },
+
+    /** Why one cell has less than the others: the Clue still uncertain does not reach it. */
+    order(stage, state, script) {
+      const { ship, plan } = state;
+      stage.lines.border('opinion', area(state, plan.opinion), { reach: 0 });
+      stage.lines.route('order', [ship, ...plan.order], { color: 'gold', dotted: true, reach: 0 });
+      script.tween(0.3, 1.2, (u) => stage.lines.reach('opinion', u));
+      script.tween(1.7, 2, (u) => stage.lines.reach('order', u));
+      script.each(1.9, 1.8, plan.order, (cell) => stage.cells.ripple(cell, 0.006));
     },
   },
 };

@@ -3,7 +3,7 @@
 import {
   Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
 } from '../three.js';
-import { DIRECTIONS, opposite } from '../logic/hex.js';
+import { DIRECTIONS, opposite, plane } from '../logic/hex.js';
 import { Panel, TEXT_FONT } from './canvas.js';
 import { COLORS } from './look.js';
 import { Pop } from './pop.js';
@@ -81,8 +81,8 @@ export class WindRose {
   /** Direction the wind blows towards, as an index of DIRECTIONS. */
   show(direction) {
     this.direction = direction;
-    const [dq, dr] = DIRECTIONS[direction];
-    this.turn = Math.atan2(-1.5 * dr, Math.sqrt(3) * (dq + dr / 2));
+    const { x, z } = plane(...DIRECTIONS[direction]);
+    this.turn = Math.atan2(-z, x);
     this.pop.show();
   }
 

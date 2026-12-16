@@ -3,6 +3,9 @@
 // A step is always reached in the same way, whoever asks for it: the scene starts again from
 // the state of its line, the steps before are played at once, the chosen one with its animation.
 // So coming from the menu, from before or from after gives the same picture.
+//
+// Nothing goes on by itself: one press of Next is one step, and while the Ship sails it is one
+// round. A scene says how many presses a step takes with `presses` in its plan.
 
 import { continuityIssues } from './logic/continuity.js';
 import { stateAt } from './logic/match.js';
@@ -41,6 +44,8 @@ export class Director {
     this.onPage = () => {};
     /** The page can show the menu in its own way, where the parchment is too small: then it returns true. */
     this.onMenu = () => false;
+    /** One more button at the bottom of the menu: { text, act }, or null. */
+    this.extra = null;
   }
 
   #prepare(line, scene) {
@@ -48,10 +53,13 @@ export class Director {
       chapter, scene: id, text = id, steps = Object.keys(scene.steps), at, example = false, ...options
     } = line;
     const prepared = {
-      chapter, scene, texts: TEXTS[text], steps, example, options: { ...options, steps }, moment: MOMENTS[at],
+      chapter, scene, texts: TEXTS[text], example, options: { ...options, steps }, moment: MOMENTS[at],
     };
     // Routes and costs are worked out once, while the page loads.
     prepared.plan = scene.plan?.(this.#state(prepared)) ?? {};
+    prepared.steps = steps.flatMap((name) => (
+      Array.from({ length: prepared.plan.presses?.[name] ?? 1 }, (_, part) => ({ name, part }))
+    ));
     return prepared;
   }
 
@@ -61,8 +69,9 @@ export class Director {
   }
 
   #page(line, step) {
-    const { texts, plan, steps } = line;
-    const entry = texts[steps[step]];
+    const { texts, plan } = line;
+    const { name, part } = line.steps[step];
+    const entry = texts[name].parts ? texts[name].parts[part] : texts[name];
     const { title = texts.title, lines = [], figures = [], stamp } = Array.isArray(entry) ? { lines: entry } : entry;
     return {
       title,
@@ -108,14 +117,23 @@ export class Director {
     this.place = { index, step };
     this.stage.console.suggest(null);
     this.script = this.#play(line, step);
+    // First the sea comes closer, then things happen on it.
+    this.script.wait(this.stage.frame.left);
     this.menuOpen = false;
     this.#show();
   }
 
   #play(line, step) {
     const script = new Script();
-    line.scene.steps[line.steps[step]](this.stage, this.state, script);
+    const { name, part } = line.steps[step];
+    line.scene.steps[name](this.stage, this.state, script, part);
     return script;
+  }
+
+  /** What comes after a step, or null at the end. */
+  #following({ index, step }) {
+    if (step + 1 < this.lines[index].steps.length) return { index, step: step + 1 };
+    return index + 1 < this.lines.length ? { index: index + 1, step: 0 } : null;
   }
 
   #show() {
@@ -127,18 +145,21 @@ export class Director {
       step,
       steps: line.steps.length,
     };
-    this.stage.console.menu.set({ lit: false });
-    this.stage.console.back.set({ enabled: index > 0 || step > 0 });
+    const after = this.#following(this.place);
+    const { name } = after ? this.lines[after.index].steps[after.step] : {};
+    const sails = after !== null && this.lines[after.index].scene.byRound?.includes(name);
+    const { back, menu, next } = this.stage.console;
+    menu.set({ lit: false });
+    back.set({ enabled: index > 0 || step > 0 });
+    next.set({ text: sails ? 'Next round' : 'Next' });
     this.stage.parchment.write(page);
     this.onPage(page);
   }
 
   next() {
     if (this.menuOpen) return this.closeMenu();
-    const { index, step } = this.place;
-    if (step + 1 < this.lines[index].steps.length) return this.goTo(index, step + 1);
-    if (index + 1 < this.lines.length) return this.goTo(index + 1, 0);
-    return this.openMenu();
+    const after = this.#following(this.place);
+    return after ? this.goTo(after.index, after.step) : this.openMenu();
   }
 
   back() {
@@ -157,6 +178,7 @@ export class Director {
         ? `Chapters out of order: ${this.issues[0]}`
         : TEXTS.menu.note,
       chapters: this.chapters.map((chapter) => ({ ...chapter, current: chapter.title === here })),
+      extra: this.extra,
     };
   }
 
@@ -175,6 +197,17 @@ export class Director {
   toggleMenu() {
     if (this.menuOpen) this.closeMenu();
     else this.openMenu();
+  }
+
+  /** Draws the open menu again, when one of its buttons has changed. */
+  refreshMenu() {
+    if (this.menuOpen) this.stage.parchment.showMenu(this.menu());
+  }
+
+  /** Something of the menu was pressed: a chapter, a topic, or the extra button. */
+  choose(area) {
+    if (area.stop) this.goTo(...area.stop);
+    else area.act();
   }
 
   update(dt) {

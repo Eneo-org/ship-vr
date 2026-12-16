@@ -63,8 +63,9 @@ const TAGS = { odds: 0.066, low: 0.066, high: 0.112 };
 
 /** Small boards on a stick, turned towards whoever is looking. */
 export class Tags {
-  constructor(cells) {
+  constructor(cells, frame) {
     this.cells = cells;
+    this.frame = frame;
     this.object = new Group();
     this.tags = {};
     const material = new MeshBasicMaterial({ vertexColors: true });
@@ -76,7 +77,9 @@ export class Tags {
       board.object.rotation.x = -0.35;
       group.add(new Mesh(stick, material), board.object);
       this.object.add(group);
-      this.tags[name] = { group, board, pop: new Pop(group), cell: null, text: '', color: '' };
+      this.tags[name] = {
+        group, board, pop: new Pop(group), cell: null, last: null, text: '', color: '',
+      };
     }
     this.all = Object.values(this.tags);
   }
@@ -87,6 +90,7 @@ export class Tags {
     if (tag.cell !== cell) tag.pop.restart();
     tag.pop.show();
     tag.cell = cell;
+    tag.last = cell;
     if (tag.text !== text || tag.color !== color) {
       tag.text = text;
       tag.color = color;
@@ -110,13 +114,20 @@ export class Tags {
     for (const name of Object.keys(TAGS)) this.hide(name);
   }
 
+  /** `eye` is where the viewer looks from, in the space of the table. */
   update(dt, eye) {
+    const { frame } = this;
+    // Words need room, not the whole enlargement of the sea.
+    const size = frame.scale ** -0.55;
     for (const tag of this.all) {
       tag.pop.update(dt);
-      const { group, cell } = tag;
+      const { group, last: cell } = tag;
       if (!cell) continue;
       group.position.set(cell.x * CELL, this.cells.levelOf(cell), cell.z * CELL);
-      group.rotation.y = Math.atan2(eye.x - group.position.x, eye.z - group.position.z);
+      group.scale.setScalar(Math.max(1e-4, tag.pop.size * size * frame.presence(cell.x, cell.z)));
+      const x = (cell.x - frame.x) * CELL * frame.scale;
+      const z = (cell.z - frame.z) * CELL * frame.scale;
+      group.rotation.y = Math.atan2(eye.x - x, eye.z - z);
     }
   }
 
