@@ -68,6 +68,9 @@ export const PARCHMENT_PLACES = {
   screen: { scale: 0.74, z: -0.585 },
 };
 
+/** Under this ratio of width to height a small screen does not show the sides of the table. */
+export const NARROW = 1.25;
+
 /**
  * Where the things around the sea stand: x, z and the turn towards the viewer. On a phone held
  * upright the sides of the table are out of sight, but the parchment leaves room at the back.

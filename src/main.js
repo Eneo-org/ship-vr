@@ -7,6 +7,7 @@ import { WebGLRenderer } from './three.js';
 import { Director } from './director.js';
 import { createSea } from './logic/sea.js';
 import { createWind } from './logic/wind.js';
+import { NARROW } from './stage/look.js';
 import { Stage } from './stage/stage.js';
 import { Headset, supportsVR } from './viewer/headset.js';
 import { Meter } from './viewer/meter.js';
@@ -100,7 +101,7 @@ async function start() {
     const { clientWidth: width, clientHeight: height } = canvas.parentElement;
     const compact = page.compact.matches;
     renderer.setSize(width, height);
-    stage.arrange(compact ? 'phone' : 'screen', compact && width < height);
+    stage.arrange(compact ? 'phone' : 'screen', compact && width / height < NARROW);
     screen.resize(width, height, compact);
   }
   new ResizeObserver(fit).observe(canvas.parentElement);

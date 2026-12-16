@@ -3,7 +3,9 @@
 // Only here the camera moves by itself, never in the headset.
 
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from '../three.js';
-import { CELL, PARCHMENT, PARCHMENT_PLACES } from '../stage/look.js';
+import {
+  CELL, NARROW, PARCHMENT, PARCHMENT_PLACES,
+} from '../stage/look.js';
 
 /** Vertical field of view, in degrees. */
 const FIELD = 40;
@@ -38,9 +40,10 @@ export class ScreenView {
     this.stage.ships.aboard = null;
     const { aspect } = this.camera;
     if (compact) {
-      const distance = Math.min(3.3, Math.max(1.67, 1.65 / aspect - 0.13));
+      const narrow = aspect < NARROW;
+      const distance = Math.min(3.3, Math.max(narrow ? 1.9 : 1.67, 1.65 / aspect - 0.13));
       Object.assign(this.goal, {
-        turn: 0, lean: 0.95, distance, x: 0, y: 0, z: aspect < 1 ? 0.04 : 0.135,
+        turn: 0, lean: 0.95, distance, x: 0, y: 0, z: narrow ? 0.04 : 0.135,
       });
     } else {
       const distance = Math.max(2.19, 2.8 / aspect);
